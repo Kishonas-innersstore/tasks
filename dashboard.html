@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task Dashboard · Kishona's</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="in">
+  <h1>Task Dashboard<small>Kishona's</small></h1>
+  <a href="./">+ New task</a>
+</div></header>
+
+<main>
+  <div id="msg" class="msg" hidden></div>
+
+  <div class="card" id="signIn">
+    <h2>Approver sign-in</h2>
+    <p class="hint">Devi or Shibi: sign in to press Proceed. Either one's Proceed is enough.</p>
+    <div class="row">
+      <select id="apName" class="grow"><option value="">Loading…</option></select>
+      <input id="apPin" class="grow" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN">
+      <button class="btn" id="apGo">Sign in</button>
+    </div>
+  </div>
+  <div class="card" id="signedIn" hidden>
+    <div class="row">
+      <div class="grow">Signed in as <b id="apWho"></b> · you can press Proceed.</div>
+      <button class="btn alt sm" id="apOut">Sign out</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="tabs" id="tabs"></div>
+    <div id="list"><p class="empty">Loading…</p></div>
+    <p class="hint" id="stamp" style="margin:12px 0 0"></p>
+  </div>
+</main>
+
+<script src="common.js"></script>
+<script>
+(() => {
+  const st = { tasks: [], tab: store.get('dashTab') || 'Waiting', ap: null, busy: false };
+  let loading = false;
+  const TABS = [['Waiting', 'Waiting for Proceed'], ['Go ahead', 'Go ahead'], ['Completed', 'Completed (7 days)'], ['All', 'All']];
+
+  // Approver session lasts until this browser tab is closed.
+  try { const s = JSON.parse(session.get('approver') || 'null'); if (s && s.name && s.pin) st.ap = s; } catch (e) {}
+
+  api('init').then(init => {
+    $('apName').innerHTML = '<option value="">Approver…</option>' + init.approvers.map(n => `<option>${esc(n)}</option>`).join('');
+    setInterval(() => { if (!document.hidden && !st.busy) load(); }, (init.refreshSeconds || 20) * 1000);
+  }).catch(e => alertBox(e.message));
+  showSignIn();
+  load();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+
+  // ---- approver sign-in ----
+  function showSignIn() {
+    $('signIn').hidden = !!st.ap; $('signedIn').hidden = !st.ap;
+    if (st.ap) $('apWho').textContent = st.ap.name;
+    render();
+  }
+  $('apGo').addEventListener('click', signIn);
+  $('apPin').addEventListener('keydown', e => { if (e.key === 'Enter') signIn(); });
+  async function signIn() {
+    const name = $('apName').value, pin = $('apPin').value.trim();
+    if (!name || !pin) { alertBox('Pick your name and type your PIN.'); return; }
+    $('apGo').disabled = true;
+    try {
+      await api('login', { approver: name, pin });
+      st.ap = { name, pin }; session.set('approver', JSON.stringify(st.ap));
+      $('apPin').value = ''; alertBox('');
+      showSignIn();
+    } catch (e) { alertBox(e.message); }
+    $('apGo').disabled = false;
+  }
+  $('apOut').addEventListener('click', () => { st.ap = null; session.del('approver'); showSignIn(); });
+
+  // ---- list ----
+  async function load() {
+    if (loading) return;
+    loading = true;
+    try {
+      const r = await api('list');
+      st.tasks = r.tasks;
+      $('stamp').textContent = 'Updated ' + r.at + ' · refreshes by itself';
+      render();
+    } catch (e) { $('stamp').textContent = 'Could not refresh: ' + e.message; }
+    loading = false;
+  }
+
+  function render() {
+    const count = k => k === 'All' ? st.tasks.length : st.tasks.filter(t => t.status === k).length;
+    $('tabs').innerHTML = TABS.map(([k, label]) =>
+      `<button data-tab="${esc(k)}" class="${st.tab === k ? 'on' : ''}">${esc(label)} (${count(k)})</button>`).join('');
+    const list = st.tab === 'All' ? st.tasks : st.tasks.filter(t => t.status === st.tab);
+    if (!list.length) { $('list').innerHTML = '<p class="empty">Nothing here.</p>'; return; }
+    $('list').innerHTML = list.map(t => {
+      const pill = t.status === 'Go ahead' ? 'Go' : t.status;
+      const late = t.status === 'Waiting' && t.ageHours > 4;
+      let meta = esc(t.createdAt) + ' · ' + ago(t.ageHours);
+      if (t.status !== 'Waiting') meta += ' · Proceed by ' + esc(t.proceedBy) + ', ' + esc(t.proceedAt);
+      if (t.status === 'Completed') meta += ' · Completed ' + esc(t.completedAt);
+      const text = t.text ? esc(t.text) : (t.textStatus === 'Pending' ? 'Text not written yet' : '(no words heard)');
+      return `<div class="task${late ? ' late' : ''}">
+        <div><span class="who">${esc(t.staff)}</span><span class="pill ${pill}">${esc(t.status)}</span></div>
+        <div class="text${t.text ? '' : ' pending'}">${text}</div>
+        <div class="meta">${meta}</div>
+        <div class="row">
+          ${t.hasVoice ? `<button class="btn alt sm" data-play="${esc(t.id)}">▶ Listen</button>` : ''}
+          ${t.textStatus === 'Pending' && t.hasVoice ? `<button class="btn alt sm" data-retext="${esc(t.id)}">Get text again</button>` : ''}
+          ${t.status === 'Waiting' && st.ap ? `<button class="btn sm" data-go="${esc(t.id)}">Proceed</button>` : ''}
+        </div></div>`;
+    }).join('');
+  }
+
+  $('tabs').addEventListener('click', e => {
+    const b = e.target.closest('button[data-tab]');
+    if (!b) return;
+    st.tab = b.dataset.tab; store.set('dashTab', st.tab); render();
+  });
+
+  $('list').addEventListener('click', async e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.play) { playVoice(b.dataset.play, b); return; }
+    const id = b.dataset.go || b.dataset.retext;
+    if (!id) return;
+    st.busy = true; b.disabled = true; b.textContent = 'Saving…';
+    try {
+      if (b.dataset.go) {
+        const r = await api('proceed', { id, approver: st.ap.name, pin: st.ap.pin });
+        alertBox(r.already ? r.message : 'Proceed ✓ ' + r.task.staff + ' can start now.', r.already ? 'busy' : 'good');
+      } else {
+        await api('retext', { id });
+        alertBox('Text written ✓', 'good');
+      }
+    } catch (err) {
+      alertBox(err.message);
+      if (/PIN/.test(err.message) && st.ap) { st.ap = null; session.del('approver'); showSignIn(); }
+    }
+    st.busy = false;
+    load();
+  });
+})();
+</script>
+</body>
+</html>

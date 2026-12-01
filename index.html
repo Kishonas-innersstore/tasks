@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New Task · Kishona's</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="in">
+  <h1>New Task<small>Kishona's</small></h1>
+  <a href="dashboard.html">Dashboard →</a>
+</div></header>
+
+<main>
+  <div id="msg" class="msg" hidden></div>
+
+  <div class="card">
+    <label class="field" for="who">Your name</label>
+    <select id="who"><option value="">Loading…</option></select>
+  </div>
+
+  <div class="card">
+    <h2>Say your task</h2>
+    <p class="hint">Tap the mic, say the task (Tamil or English, both fine), then tap again to stop.</p>
+    <div class="micWrap">
+      <button class="mic" id="mic" aria-label="Start recording" disabled>
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>
+      </button>
+      <div class="micLabel" id="micLabel">Pick your name first</div>
+      <div class="timer" id="timer"></div>
+    </div>
+
+    <div id="review" hidden>
+      <audio id="preview" controls></audio>
+      <div class="row" style="margin-top:8px">
+        <button class="btn grow" id="send">Send task</button>
+        <button class="btn alt" id="again">Record again</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>My tasks</h2>
+    <div id="mine"><p class="empty">Pick your name to see your tasks.</p></div>
+  </div>
+</main>
+
+<script src="common.js"></script>
+<script>
+(() => {
+  const st = { init: null, rec: null, chunks: [], wav: null, seconds: 0, startedAt: 0, tick: null,
+               token: newToken(), busy: false, tasks: [] };
+
+  // ---- start ----
+  api('init').then(init => {
+    st.init = init;
+    const saved = store.get('taskName');
+    $('who').innerHTML = '<option value="">Select your name…</option>' +
+      init.staff.map(n => `<option${n === saved ? ' selected' : ''}>${esc(n)}</option>`).join('');
+    nameChanged();
+    setInterval(() => { if (!document.hidden && $('who').value) loadMine(); }, (init.refreshSeconds || 20) * 1000);
+  }).catch(e => alertBox(e.message));
+
+  $('who').addEventListener('change', () => { store.set('taskName', $('who').value); nameChanged(); });
+
+  function nameChanged() {
+    const ok = !!$('who').value;
+    if (!st.rec) {
+      $('mic').disabled = !ok;
+      $('micLabel').textContent = ok ? 'Tap to record' : 'Pick your name first';
+    }
+    loadMine();
+  }
+
+  if (!navigator.mediaDevices || !window.MediaRecorder) {
+    alertBox('This browser cannot record. Please open this page in Google Chrome.');
+  }
+
+  // ---- record ----
+  $('mic').addEventListener('click', () => st.rec ? stop() : start());
+
+  async function start() {
+    alertBox('');
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (e) {
+      alertBox('Microphone blocked. Allow the microphone for this site (tap the lock icon next to the address), then try again.');
+      return;
+    }
+    st.chunks = []; st.wav = null;
+    const rec = new MediaRecorder(stream);
+    rec.ondataavailable = ev => { if (ev.data && ev.data.size) st.chunks.push(ev.data); };
+    rec.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop());
+      const raw = new Blob(st.chunks, { type: rec.mimeType || 'audio/webm' });
+      try {
+        const w = await blobToWav(raw);
+        st.wav = w.blob; st.seconds = w.seconds;
+      } catch (e) {
+        st.wav = raw; st.seconds = (Date.now() - st.startedAt) / 1000;   // send as recorded if it can't be converted
+      }
+      if (st.seconds < 0.8) { resetRecorder(); alertBox('That was too short. Tap the mic and speak your task.'); return; }
+      $('preview').src = URL.createObjectURL(st.wav);
+      $('review').hidden = false;
+      $('mic').disabled = true;
+      $('micLabel').textContent = 'Listen, then Send';
+    };
+    st.rec = rec;
+    rec.start();
+    st.startedAt = Date.now();
+    $('mic').classList.add('rec'); $('mic').setAttribute('aria-label', 'Stop recording');
+    $('micLabel').textContent = 'Recording… tap to stop';
+    st.tick = setInterval(() => {
+      const s = Math.floor((Date.now() - st.startedAt) / 1000);
+      $('timer').textContent = '0:' + String(s).padStart(2, '0');
+      if (s >= (st.init ? st.init.maxSeconds : 90) - 30) stop();      // stop at 60 s
+    }, 250);
+  }
+
+  function stop() {
+    if (!st.rec) return;
+    clearInterval(st.tick);
+    $('mic').classList.remove('rec'); $('mic').setAttribute('aria-label', 'Start recording');
+    $('timer').textContent = '';
+    const r = st.rec; st.rec = null;
+    if (r.state !== 'inactive') r.stop();
+  }
+
+  function resetRecorder() {
+    st.wav = null; st.seconds = 0;
+    $('review').hidden = true; $('preview').removeAttribute('src');
+    $('mic').disabled = !$('who').value;
+    $('micLabel').textContent = $('who').value ? 'Tap to record' : 'Pick your name first';
+  }
+
+  $('again').addEventListener('click', () => { alertBox(''); resetRecorder(); });
+
+  // ---- send ----
+  $('send').addEventListener('click', async () => {
+    if (st.busy || !st.wav) return;
+    const name = $('who').value;
+    if (!name) { alertBox('Pick your name first.'); return; }
+    st.busy = true; $('send').disabled = true; $('again').disabled = true;
+    $('send').textContent = 'Saving… writing the text';
+    alertBox('Saving your task. This takes a few seconds.', 'busy');
+    try {
+      const audio = await blobToBase64(st.wav);
+      const r = await api('create', { staff: name, audio, mime: st.wav.type || 'audio/wav',
+                                      seconds: Math.round(st.seconds), token: st.token });
+      st.token = newToken();
+      const t = r.task;
+      alertBox(t.textStatus === 'Done'
+        ? 'Task sent ✓ “' + t.text + '”. Waiting for Proceed from Devi or Shibi.'
+        : 'Task sent ✓ (the text will be written shortly). Waiting for Proceed from Devi or Shibi.', 'good');
+      resetRecorder();
+      loadMine();
+    } catch (e) {
+      alertBox(e.message + ' Your recording is still here, tap Send task again.');
+    } finally {
+      st.busy = false; $('send').disabled = false; $('again').disabled = false; $('send').textContent = 'Send task';
+    }
+  });
+
+  // ---- my tasks ----
+  let loading = false;
+  async function loadMine() {
+    const name = $('who').value;
+    if (!name) { $('mine').innerHTML = '<p class="empty">Pick your name to see your tasks.</p>'; return; }
+    if (loading) return;
+    loading = true;
+    try {
+      const r = await api('list');
+      st.tasks = r.tasks.filter(t => t.staff === name);
+      renderMine();
+    } catch (e) { /* keep the old list; the next refresh tries again */ }
+    loading = false;
+  }
+
+  function renderMine() {
+    const list = st.tasks;
+    if (!list.length) { $('mine').innerHTML = '<p class="empty">No tasks yet.</p>'; return; }
+    $('mine').innerHTML = list.map(t => {
+      const pill = t.status === 'Go ahead' ? 'Go' : t.status;
+      let state = '';
+      if (t.status === 'Waiting') state = 'Waiting for Proceed from Devi or Shibi';
+      else if (t.status === 'Go ahead') state = 'Go ahead from ' + esc(t.proceedBy) + ' · ' + esc(t.proceedAt);
+      else state = 'Completed ' + esc(t.completedAt);
+      return `<div class="task">
+        <div><span class="who">${esc(t.staff)}</span><span class="pill ${pill}">${esc(t.status)}</span></div>
+        <div class="text${t.text ? '' : ' pending'}">${t.text ? esc(t.text) : 'Text not written yet'}</div>
+        <div class="meta">${esc(t.createdAt)} · ${state}</div>
+        <div class="row">
+          ${t.hasVoice ? `<button class="btn alt sm" data-play="${esc(t.id)}">▶ Listen</button>` : ''}
+          ${t.status === 'Go ahead' ? `<button class="btn ok sm" data-done="${esc(t.id)}">Complete</button>` : ''}
+        </div></div>`;
+    }).join('');
+  }
+
+  $('mine').addEventListener('click', async ev => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    if (b.dataset.play) { playVoice(b.dataset.play, b); return; }
+    if (b.dataset.done) {
+      if (!confirm('Mark this task as completed? The voice note will be deleted; the text stays.')) return;
+      b.disabled = true; b.textContent = 'Saving…';
+      try {
+        await api('complete', { id: b.dataset.done, staff: $('who').value });
+        alertBox('Task completed ✓', 'good');
+      } catch (e) { alertBox(e.message); }
+      loadMine();
+    }
+  });
+})();
+</script>
+</body>
+</html>
