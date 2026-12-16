@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2A1B5C">
+<title>Task board · Kishona's</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+  /* Big screen in the shop: read from across the room, three columns, fills the screen. */
+  html, body { height: 100%; }
+  body { font-size: clamp(16px, 1.15vw, 22px); }
+  .board { height: 100vh; display: grid; grid-template-rows: auto 1fr; }
+  header { background: var(--ink); color: #fff; padding: 1.1vh 2vw; display: flex; align-items: center; gap: 2vw; }
+  header h1 { margin: 0; font-size: 2.1em; line-height: 1; font-weight: 800; }
+  header h1 small { display: block; font-size: .42em; font-weight: 700; opacity: .7; margin-top: 4px; }
+  header .clock { margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; }
+  header .clock b { display: block; font-size: 2.1em; line-height: 1; }
+  header .clock span { opacity: .75; font-weight: 700; }
+  header .stale { background: var(--marigold); color: #3B2600; border-radius: 999px; padding: 4px 14px; font-weight: 800; }
+
+  .cols { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 1.4vw; padding: 1.6vh 1.6vw; min-height: 0; }
+  .col { display: flex; flex-direction: column; min-height: 0; border-radius: 22px; overflow: hidden; background: rgba(255,255,255,.55); }
+  .col h2 { margin: 0; padding: .55em .9em; font-size: 1.35em; font-weight: 800; display: flex; align-items: center; gap: .5em; }
+  .col h2 .n { margin-left: auto; min-width: 1.8em; text-align: center; border-radius: 999px; padding: 0 .5em; background: rgba(255,255,255,.35); }
+  .col.wait h2 { background: var(--marigold); color: #3B2600; }
+  .col.go h2 { background: var(--teal); color: #fff; }
+  .col.done h2 { background: var(--ink); color: #fff; }
+  .col .scroll { flex: 1; overflow-y: auto; padding: .8em; display: grid; gap: .8em; align-content: start; }
+
+  .card { background: var(--paper); border-radius: 18px; padding: .8em 1em .9em; display: grid; gap: .45em; box-shadow: 0 3px 10px rgba(42,27,92,.06); }
+  .card .top { display: flex; align-items: center; gap: .6em; }
+  .card .av { width: 2.4em; height: 2.4em; font-size: 1.05em; }
+  .card .who { font-weight: 800; font-size: 1.35em; line-height: 1.05; }
+  .card .when { color: var(--soft); font-size: .85em; font-weight: 600; }
+  .card .text { font-size: 1.2em; font-weight: 600; line-height: 1.3; word-break: break-word; }
+  .card .text.pending { color: var(--soft); font-style: italic; font-weight: 500; }
+  .card .late { color: var(--wait-ink); font-weight: 800; }
+  .col.go .card { border: 3px solid var(--go-bg); }
+  .col.go .card .text { font-size: 1.35em; }
+  .complete { width: 100%; font-size: 1.15em; padding: .7em; border-radius: 14px; }
+  .col.done .card { padding: .6em .9em; gap: .3em; opacity: .92; }
+  .col.done .card .who { font-size: 1.1em; }
+  .col.done .card .text { font-size: 1em; font-weight: 500; }
+  .tickmark { color: var(--teal); font-weight: 800; }
+  .empty { color: var(--soft); text-align: center; padding: 2em 1em; font-weight: 600; }
+
+  /* "Are you Uma?" */
+  .scrim { position: fixed; inset: 0; z-index: 20; background: rgba(42,27,92,.6); display: grid; place-items: center; padding: 24px; }
+  .ask { width: min(620px, 100%); background: var(--paper); border-radius: 28px; padding: 1.6em; display: grid; gap: 1em; text-align: center; justify-items: center; }
+  .ask .av { width: 3.4em; height: 3.4em; font-size: 1.6em; }
+  .ask h3 { margin: 0; font-size: 2em; line-height: 1.1; }
+  .ask .quote { background: var(--rose); border-radius: 16px; padding: .7em 1em; font-size: 1.15em; font-weight: 600; width: 100%; }
+  .ask .btns { display: grid; gap: .6em; width: 100%; }
+  .ask .btn { font-size: 1.2em; padding: .8em; }
+
+  @media (max-width: 900px) {      /* if it is ever opened on a small screen */
+    .board { height: auto; }
+    .cols { grid-template-columns: 1fr; }
+    .col .scroll { overflow: visible; }
+  }
+</style>
+</head>
+<body>
+<div class="board">
+  <header>
+    <h1>Task board<small>Kishona's</small></h1>
+    <span class="stale" id="stale" hidden>Offline, showing the last update</span>
+    <div class="clock"><b id="time">--:--</b><span id="date"></span></div>
+  </header>
+  <main class="cols">
+    <section class="col wait" aria-labelledby="hWait">
+      <h2 id="hWait">Waiting for approval <span class="n" id="nWait">0</span></h2>
+      <div class="scroll" id="cWait"></div>
+    </section>
+    <section class="col go" aria-labelledby="hGo">
+      <h2 id="hGo">Go ahead, do it now <span class="n" id="nGo">0</span></h2>
+      <div class="scroll" id="cGo"></div>
+    </section>
+    <section class="col done" aria-labelledby="hDone">
+      <h2 id="hDone">Done today <span class="n" id="nDone">0</span></h2>
+      <div class="scroll" id="cDone"></div>
+    </section>
+  </main>
+</div>
+
+<div class="scrim" id="scrim" hidden>
+  <div class="ask" role="dialog" aria-labelledby="askTitle">
+    <span id="askAv"></span>
+    <h3 id="askTitle">Are you …?</h3>
+    <div class="quote" id="askQuote"></div>
+    <div class="btns">
+      <button class="btn" id="askYes">Yes, mark it done</button>
+      <button class="btn ghost" id="askNo">No, go back</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script src="common.js"></script>
+<script>
+(() => {
+  const st = { tasks: [], today: '', ask: null, busy: false };
+  let loading = false, toastTimer = 0;
+  function toast(text, kind) {
+    const t = $('toast'); t.textContent = text; t.className = 'toast ' + (kind || 'err'); t.hidden = !text;
+    clearTimeout(toastTimer); if (text) toastTimer = setTimeout(() => { t.hidden = true; }, 5000);
+  }
+
+  // Clock
+  function tick() {
+    const d = new Date();
+    $('time').textContent = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+    $('date').textContent = d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
+  }
+  tick(); setInterval(tick, 10000);
+
+  // Keep the shop screen awake while the board is open.
+  async function stayAwake() { try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch (e) {} }
+  stayAwake();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { stayAwake(); load(); } });
+
+  let refresh = 20;
+  api('init').then(init => { refresh = init.refreshSeconds || 20; }).catch(() => {}).then(() => {
+    setInterval(() => { if (!document.hidden && !st.busy && !st.ask) load(); }, refresh * 1000);
+  });
+  load();
+
+  async function load() {
+    if (loading) return;
+    loading = true;
+    try {
+      const r = await api('list');
+      st.tasks = r.tasks; st.today = r.today;
+      $('stale').hidden = true;
+      render();
+    } catch (e) { $('stale').hidden = false; }
+    loading = false;
+  }
+
+  function card(t, kind) {
+    const text = t.text ? esc(t.text) : '<span class="text pending">Voice note (text coming)</span>';
+    if (kind === 'done') {
+      return `<article class="card"><div class="top">${avatar(t.staff)}<div><div class="who">${esc(t.staff)}</div>
+        <div class="when"><span class="tickmark">✓</span> ${esc(t.completedTime)}</div></div></div>
+        <div class="text">${text}</div></article>`;
+    }
+    const late = kind === 'wait' && t.ageHours > 4;
+    const when = kind === 'go'
+      ? 'Proceed by ' + esc(t.proceedBy) + (t.proceedAt ? ', ' + esc(t.proceedAt.split(', ').pop()) : '')
+      : (late ? '<span class="late">Waiting ' + ago(t.ageHours).replace(' ago', '') + '</span>' : esc(t.createdTime) + ' · ' + ago(t.ageHours));
+    return `<article class="card"><div class="top">${avatar(t.staff)}<div><div class="who">${esc(t.staff)}</div>
+      <div class="when">${when}</div></div></div>
+      <div class="text${t.text ? '' : ' pending'}">${t.text ? esc(t.text) : 'Voice note (text coming)'}</div>
+      ${kind === 'go' ? `<button class="btn complete" data-done="${esc(t.id)}">Complete</button>` : ''}</article>`;
+  }
+
+  function fill(boxId, countId, list, kind, emptyText) {
+    $(countId).textContent = list.length;
+    $(boxId).innerHTML = list.length ? list.map(t => card(t, kind)).join('') : `<p class="empty">${emptyText}</p>`;
+  }
+
+  function render() {
+    const wait = st.tasks.filter(t => t.status === 'Waiting');
+    const go = st.tasks.filter(t => t.status === 'Go ahead');
+    const done = st.tasks.filter(t => t.status === 'Completed' && t.completedDay === st.today);
+    fill('cWait', 'nWait', wait, 'wait', 'Nothing waiting.');
+    fill('cGo', 'nGo', go, 'go', 'No task to do right now.');
+    fill('cDone', 'nDone', done, 'done', 'Completed tasks show here.');
+  }
+
+  // Complete: confirm the person first.
+  $('cGo').addEventListener('click', e => {
+    const b = e.target.closest('button[data-done]'); if (!b) return;
+    const t = st.tasks.find(x => x.id === b.dataset.done); if (!t) return;
+    st.ask = { t, x: b.getBoundingClientRect() };
+    $('askAv').innerHTML = avatar(t.staff);
+    $('askTitle').textContent = 'Are you ' + t.staff + '?';
+    $('askQuote').textContent = t.text || 'Voice note';
+    $('askYes').textContent = 'Yes, I\'m ' + t.staff + '. Mark it done';
+    $('scrim').hidden = false; $('askYes').focus();
+  });
+  function closeAsk() { $('scrim').hidden = true; st.ask = null; }
+  $('askNo').addEventListener('click', closeAsk);
+  $('scrim').addEventListener('click', e => { if (e.target === $('scrim')) closeAsk(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && st.ask) closeAsk(); });
+  $('askYes').addEventListener('click', async () => {
+    if (!st.ask || st.busy) return;
+    const { t, x } = st.ask;
+    st.busy = true; $('askYes').disabled = true; $('askYes').textContent = 'Saving…';
+    try {
+      await api('complete', { id: t.id, staff: t.staff });
+      closeAsk();
+      confetti(x.left + x.width / 2, x.top);
+      toast('Well done, ' + t.staff + '! Task completed.', 'good');
+    } catch (err) { closeAsk(); toast(err.message); }
+    $('askYes').disabled = false; st.busy = false;
+    load();
+  });
+})();
+</script>
+</body>
+</html>

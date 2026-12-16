@@ -2,216 +2,296 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>New Task · Kishona's</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#B5136B">
+<title>New task · Kishona's</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<style>
+  /* Phone-only layout: one column, max 480 px wide even on a computer. */
+  .app { max-width: 480px; min-height: 100dvh; margin: 0 auto; display: flex; flex-direction: column; background: var(--rose); }
+  header { background: var(--magenta); color: #fff; padding: calc(14px + env(safe-area-inset-top)) 20px 26px;
+           border-radius: 0 0 28px 28px; }
+  header .brand { font-weight: 800; font-size: 15px; opacity: .85; }
+  header h1 { margin: 0; font-size: 30px; line-height: 1.1; font-weight: 800; }
+
+  .who { margin: -16px 16px 0; background: var(--paper); border-radius: 20px; padding: 12px 14px;
+         display: flex; align-items: center; gap: 12px; box-shadow: 0 6px 20px rgba(181,19,107,.12); }
+  .who label { font-size: 13px; color: var(--soft); font-weight: 700; display: block; }
+  .who select { width: 100%; border: 0; background: transparent; font-size: 22px; font-weight: 800; padding: 0; color: var(--ink);
+                appearance: none; -webkit-appearance: none; }
+  .who .grow { flex: 1; min-width: 0; }
+  .who .caret { color: var(--magenta); font-size: 20px; }
+  .who .av.none { background: var(--line); color: var(--soft); }
+
+  .stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+           padding: 28px 20px 20px; text-align: center; }
+  .say { margin: 0; font-size: 26px; font-weight: 800; line-height: 1.15; }
+  .sub { margin: 0; color: var(--soft); font-size: 16px; }
+
+  /* The mic: magenta disc with a marigold ring that follows her voice while recording. */
+  .mic { --lvl: 0; position: relative; width: 188px; height: 188px; border: 0; border-radius: 50%; background: var(--magenta);
+         color: #fff; display: grid; place-items: center; box-shadow: 0 14px 40px rgba(181,19,107,.35); }
+  .mic::before { content: ""; position: absolute; inset: -14px; border-radius: 50%; border: 10px solid var(--marigold);
+                 opacity: .35; transform: scale(calc(1 + var(--lvl) * .32)); transition: transform 80ms linear, opacity .2s; }
+  .mic svg { width: 76px; height: 76px; position: relative; }
+  .mic:disabled { background: #D9C3CF; box-shadow: none; cursor: not-allowed; }
+  .mic:disabled::before { opacity: 0; }
+  .mic.rec { background: #8E0E54; }
+  .mic.rec::before { opacity: .95; }
+  .timer { font-size: 22px; font-weight: 800; color: var(--magenta); font-variant-numeric: tabular-nums; min-height: 30px; }
+
+  .review { width: 100%; display: grid; gap: 12px; }
+  .playback { display: flex; align-items: center; gap: 14px; background: var(--paper); border-radius: 18px; padding: 12px 14px; }
+  .playback .pb { width: 52px; height: 52px; border-radius: 50%; border: 0; background: var(--rose); color: var(--magenta); display: grid; place-items: center; }
+  .playback .pb svg { width: 26px; height: 26px; }
+  .playback .bar { flex: 1; height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+  .playback .bar i { display: block; height: 100%; width: 0; background: var(--magenta); }
+  .playback .len { font-weight: 800; font-variant-numeric: tabular-nums; }
+  .btn.send { font-size: 22px; padding: 18px; border-radius: 20px; }
+
+  .busy { display: grid; place-items: center; gap: 14px; }
+  .spin { width: 64px; height: 64px; border-radius: 50%; border: 7px solid var(--line); border-top-color: var(--magenta); animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Sent! */
+  .sent { position: fixed; inset: 0; z-index: 30; background: var(--teal); color: #fff; display: flex; flex-direction: column;
+          align-items: center; justify-content: center; gap: 16px; padding: 28px; text-align: center; }
+  .sent .tick { width: 96px; height: 96px; border-radius: 50%; background: #fff; color: var(--teal); display: grid; place-items: center; }
+  .sent .tick svg { width: 56px; height: 56px; }
+  .sent h2 { margin: 0; font-size: 32px; line-height: 1.1; }
+  .sent p { margin: 0; font-size: 18px; opacity: .92; }
+  .bubble { max-width: 400px; background: #fff; color: var(--ink); border-radius: 22px 22px 22px 6px; padding: 14px 18px;
+            font-size: 20px; font-weight: 700; text-align: left; }
+  .bubble.pending { font-weight: 500; color: var(--soft); }
+  .sent .btn { background: #fff; color: var(--teal); width: 100%; max-width: 400px; font-size: 20px; }
+
+  footer { text-align: center; padding: 8px 16px calc(16px + env(safe-area-inset-bottom)); }
+  footer a { color: var(--soft); font-weight: 700; text-decoration: none; font-size: 15px; }
+  @media (prefers-reduced-motion: reduce) { .mic::before { transition: none; } .spin { animation-duration: 3s; } }
+</style>
 </head>
 <body>
-<header><div class="in">
-  <h1>New Task<small>Kishona's</small></h1>
-  <a href="dashboard.html">Dashboard →</a>
-</div></header>
+<div class="app">
+  <header>
+    <div class="brand">Kishona's</div>
+    <h1>New task</h1>
+  </header>
 
-<main>
-  <div id="msg" class="msg" hidden></div>
-
-  <div class="card">
-    <label class="field" for="who">Your name</label>
-    <select id="who"><option value="">Loading…</option></select>
+  <div class="who">
+    <span id="whoAv"><span class="av none">?</span></span>
+    <div class="grow">
+      <label for="who">Who's speaking?</label>
+      <select id="who"><option value="">Loading names…</option></select>
+    </div>
+    <span class="caret" aria-hidden="true">▾</span>
   </div>
 
-  <div class="card">
-    <h2>Say your task</h2>
-    <p class="hint">Tap the mic, say the task (Tamil or English, both fine), then tap again to stop.</p>
-    <div class="micWrap">
+  <main class="stage" id="stage">
+    <!-- idle and recording -->
+    <div id="rec" style="display:contents">
+      <p class="say" id="say">Pick your name</p>
       <button class="mic" id="mic" aria-label="Start recording" disabled>
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>
       </button>
-      <div class="micLabel" id="micLabel">Pick your name first</div>
       <div class="timer" id="timer"></div>
+      <p class="sub" id="sub">Tamil, English or both. Tap the mic again to stop.</p>
     </div>
 
-    <div id="review" hidden>
-      <audio id="preview" controls></audio>
-      <div class="row" style="margin-top:8px">
-        <button class="btn grow" id="send">Send task</button>
-        <button class="btn alt" id="again">Record again</button>
+    <!-- review -->
+    <div class="review" id="review" hidden>
+      <p class="say">Listen, then send</p>
+      <div class="playback">
+        <button class="pb" id="pb" aria-label="Play your recording">
+          <svg id="pbIcon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+        </button>
+        <div class="bar"><i id="pbBar"></i></div>
+        <span class="len" id="pbLen">0:00</span>
       </div>
+      <button class="btn send wide" id="send">Send task</button>
+      <button class="btn ghost wide" id="again">Record again</button>
     </div>
-  </div>
 
-  <div class="card">
-    <h2>My tasks</h2>
-    <div id="mine"><p class="empty">Pick your name to see your tasks.</p></div>
-  </div>
-</main>
+    <!-- sending -->
+    <div class="busy" id="busy" hidden>
+      <div class="spin" aria-hidden="true"></div>
+      <p class="say">Sending your task…</p>
+      <p class="sub">Writing down what you said. This takes a few seconds.</p>
+    </div>
+  </main>
+
+  <footer><a href="board.html">Open the task board</a></footer>
+</div>
+
+<div class="sent" id="sent" hidden role="dialog" aria-labelledby="sentTitle">
+  <div class="tick"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg></div>
+  <h2 id="sentTitle">Sent!</h2>
+  <div class="bubble" id="sentText"></div>
+  <p>Devi or Shibi will press Proceed. Then it shows as “Go ahead” on the task board.</p>
+  <button class="btn" id="another">Record another task</button>
+</div>
+
+<div class="toast err" id="toast" hidden role="alert"></div>
 
 <script src="common.js"></script>
 <script>
 (() => {
   const st = { init: null, rec: null, chunks: [], wav: null, seconds: 0, startedAt: 0, tick: null,
-               token: newToken(), busy: false, tasks: [] };
+               token: newToken(), busy: false, audioCtx: null, raf: 0, player: null };
+  const MAX_SECONDS = 60;
+  let toastTimer = 0;
+  function toast(text) {
+    const t = $('toast'); t.textContent = text; t.hidden = !text;
+    clearTimeout(toastTimer); if (text) toastTimer = setTimeout(() => { t.hidden = true; }, 6000);
+  }
 
-  // ---- start ----
+  // ---- names ----
   api('init').then(init => {
     st.init = init;
     const saved = store.get('taskName');
-    $('who').innerHTML = '<option value="">Select your name…</option>' +
+    $('who').innerHTML = '<option value="">Select your name</option>' +
       init.staff.map(n => `<option${n === saved ? ' selected' : ''}>${esc(n)}</option>`).join('');
     nameChanged();
-    setInterval(() => { if (!document.hidden && $('who').value) loadMine(); }, (init.refreshSeconds || 20) * 1000);
-  }).catch(e => alertBox(e.message));
+  }).catch(e => { $('who').innerHTML = '<option value="">Could not load names</option>'; toast(e.message); });
 
   $('who').addEventListener('change', () => { store.set('taskName', $('who').value); nameChanged(); });
-
   function nameChanged() {
-    const ok = !!$('who').value;
-    if (!st.rec) {
-      $('mic').disabled = !ok;
-      $('micLabel').textContent = ok ? 'Tap to record' : 'Pick your name first';
+    const name = $('who').value;
+    $('whoAv').innerHTML = name ? avatar(name) : '<span class="av none">?</span>';
+    if (!st.rec && !st.wav) {
+      $('mic').disabled = !name;
+      $('say').textContent = name ? 'Tap and say your task' : 'Pick your name';
     }
-    loadMine();
   }
 
   if (!navigator.mediaDevices || !window.MediaRecorder) {
-    alertBox('This browser cannot record. Please open this page in Google Chrome.');
+    toast('This browser cannot record. Open this page in Google Chrome.');
   }
 
   // ---- record ----
   $('mic').addEventListener('click', () => st.rec ? stop() : start());
 
   async function start() {
-    alertBox('');
+    toast('');
     let stream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch (e) {
-      alertBox('Microphone blocked. Allow the microphone for this site (tap the lock icon next to the address), then try again.');
-      return;
-    }
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch (e) { toast('The microphone is blocked. Tap the lock icon next to the address, allow the microphone, then try again.'); return; }
     st.chunks = []; st.wav = null;
     const rec = new MediaRecorder(stream);
     rec.ondataavailable = ev => { if (ev.data && ev.data.size) st.chunks.push(ev.data); };
-    rec.onstop = async () => {
-      stream.getTracks().forEach(t => t.stop());
-      const raw = new Blob(st.chunks, { type: rec.mimeType || 'audio/webm' });
-      try {
-        const w = await blobToWav(raw);
-        st.wav = w.blob; st.seconds = w.seconds;
-      } catch (e) {
-        st.wav = raw; st.seconds = (Date.now() - st.startedAt) / 1000;   // send as recorded if it can't be converted
-      }
-      if (st.seconds < 0.8) { resetRecorder(); alertBox('That was too short. Tap the mic and speak your task.'); return; }
-      $('preview').src = URL.createObjectURL(st.wav);
-      $('review').hidden = false;
-      $('mic').disabled = true;
-      $('micLabel').textContent = 'Listen, then Send';
-    };
-    st.rec = rec;
-    rec.start();
-    st.startedAt = Date.now();
+    rec.onstop = () => finish(stream, rec);
+    st.rec = rec; rec.start(); st.startedAt = Date.now();
+    watchLevel(stream);
     $('mic').classList.add('rec'); $('mic').setAttribute('aria-label', 'Stop recording');
-    $('micLabel').textContent = 'Recording… tap to stop';
+    $('say').textContent = 'Listening…';
+    $('sub').textContent = 'Tap the mic to stop.';
     st.tick = setInterval(() => {
       const s = Math.floor((Date.now() - st.startedAt) / 1000);
       $('timer').textContent = '0:' + String(s).padStart(2, '0');
-      if (s >= (st.init ? st.init.maxSeconds : 90) - 30) stop();      // stop at 60 s
+      if (s >= MAX_SECONDS) stop();
     }, 250);
+  }
+
+  // The marigold ring grows with the loudness of her voice.
+  function watchLevel(stream) {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      st.audioCtx = new Ctx();
+      const an = st.audioCtx.createAnalyser(); an.fftSize = 512;
+      st.audioCtx.createMediaStreamSource(stream).connect(an);
+      const buf = new Uint8Array(an.fftSize);
+      const loop = () => {
+        an.getByteTimeDomainData(buf);
+        let sum = 0; for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; sum += v * v; }
+        $('mic').style.setProperty('--lvl', Math.min(1, Math.sqrt(sum / buf.length) * 5).toFixed(3));
+        st.raf = requestAnimationFrame(loop);
+      };
+      loop();
+    } catch (e) { /* the ring just stays still */ }
+  }
+  function stopLevel() {
+    cancelAnimationFrame(st.raf);
+    $('mic').style.setProperty('--lvl', 0);
+    if (st.audioCtx) { try { st.audioCtx.close(); } catch (e) {} st.audioCtx = null; }
   }
 
   function stop() {
     if (!st.rec) return;
-    clearInterval(st.tick);
+    clearInterval(st.tick); stopLevel();
     $('mic').classList.remove('rec'); $('mic').setAttribute('aria-label', 'Start recording');
     $('timer').textContent = '';
     const r = st.rec; st.rec = null;
     if (r.state !== 'inactive') r.stop();
   }
 
-  function resetRecorder() {
-    st.wav = null; st.seconds = 0;
-    $('review').hidden = true; $('preview').removeAttribute('src');
-    $('mic').disabled = !$('who').value;
-    $('micLabel').textContent = $('who').value ? 'Tap to record' : 'Pick your name first';
+  async function finish(stream, rec) {
+    stream.getTracks().forEach(t => t.stop());
+    const raw = new Blob(st.chunks, { type: rec.mimeType || 'audio/webm' });
+    try { const w = await blobToWav(raw); st.wav = w.blob; st.seconds = w.seconds; }
+    catch (e) { st.wav = raw; st.seconds = (Date.now() - st.startedAt) / 1000; }
+    if (st.seconds < 0.8) { reset(); toast('That was too short. Tap the mic and say your task.'); return; }
+    show('review');
+    $('pbLen').textContent = '0:' + String(Math.round(st.seconds)).padStart(2, '0');
+    $('pbBar').style.width = '0';
   }
 
-  $('again').addEventListener('click', () => { alertBox(''); resetRecorder(); });
+  function show(which) {
+    $('rec').style.display = which === 'rec' ? 'contents' : 'none';
+    $('review').hidden = which !== 'review';
+    $('busy').hidden = which !== 'busy';
+  }
+
+  function reset() {
+    stopPlayback();
+    st.wav = null; st.seconds = 0;
+    show('rec');
+    $('sub').textContent = 'Tamil, English or both. Tap the mic again to stop.';
+    nameChanged();
+  }
+
+  // ---- listen back ----
+  const PLAY = '<path d="M8 5v14l11-7z"/>', PAUSE = '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>';
+  $('pb').addEventListener('click', () => {
+    if (st.player && !st.player.paused) { stopPlayback(); return; }
+    st.player = new Audio(URL.createObjectURL(st.wav));
+    st.player.ontimeupdate = () => { $('pbBar').style.width = Math.min(100, st.player.currentTime / (st.seconds || 1) * 100) + '%'; };
+    st.player.onended = stopPlayback;
+    $('pbIcon').innerHTML = PAUSE; $('pb').setAttribute('aria-label', 'Stop playing');
+    st.player.play().catch(stopPlayback);
+  });
+  function stopPlayback() {
+    if (st.player) { st.player.pause(); st.player = null; }
+    $('pbIcon').innerHTML = PLAY; $('pb').setAttribute('aria-label', 'Play your recording'); $('pbBar').style.width = '0';
+  }
+
+  $('again').addEventListener('click', () => { toast(''); reset(); });
 
   // ---- send ----
   $('send').addEventListener('click', async () => {
     if (st.busy || !st.wav) return;
     const name = $('who').value;
-    if (!name) { alertBox('Pick your name first.'); return; }
-    st.busy = true; $('send').disabled = true; $('again').disabled = true;
-    $('send').textContent = 'Saving… writing the text';
-    alertBox('Saving your task. This takes a few seconds.', 'busy');
+    if (!name) { toast('Pick your name first.'); return; }
+    stopPlayback();
+    st.busy = true; show('busy');
     try {
       const audio = await blobToBase64(st.wav);
       const r = await api('create', { staff: name, audio, mime: st.wav.type || 'audio/wav',
                                       seconds: Math.round(st.seconds), token: st.token });
       st.token = newToken();
       const t = r.task;
-      alertBox(t.textStatus === 'Done'
-        ? 'Task sent ✓ “' + t.text + '”. Waiting for Proceed from Devi or Shibi.'
-        : 'Task sent ✓ (the text will be written shortly). Waiting for Proceed from Devi or Shibi.', 'good');
-      resetRecorder();
-      loadMine();
+      $('sentText').className = 'bubble' + (t.text ? '' : ' pending');
+      $('sentText').textContent = t.text ? '“' + t.text + '”' : 'Your voice note is saved. The text will be written shortly.';
+      $('sent').hidden = false;
+      confetti(innerWidth / 2, innerHeight * 0.32);
     } catch (e) {
-      alertBox(e.message + ' Your recording is still here, tap Send task again.');
-    } finally {
-      st.busy = false; $('send').disabled = false; $('again').disabled = false; $('send').textContent = 'Send task';
-    }
+      show('review');
+      toast(e.message + ' Your recording is still here. Tap Send task again.');
+    } finally { st.busy = false; }
   });
 
-  // ---- my tasks ----
-  let loading = false;
-  async function loadMine() {
-    const name = $('who').value;
-    if (!name) { $('mine').innerHTML = '<p class="empty">Pick your name to see your tasks.</p>'; return; }
-    if (loading) return;
-    loading = true;
-    try {
-      const r = await api('list');
-      st.tasks = r.tasks.filter(t => t.staff === name);
-      renderMine();
-    } catch (e) { /* keep the old list; the next refresh tries again */ }
-    loading = false;
-  }
-
-  function renderMine() {
-    const list = st.tasks;
-    if (!list.length) { $('mine').innerHTML = '<p class="empty">No tasks yet.</p>'; return; }
-    $('mine').innerHTML = list.map(t => {
-      const pill = t.status === 'Go ahead' ? 'Go' : t.status;
-      let state = '';
-      if (t.status === 'Waiting') state = 'Waiting for Proceed from Devi or Shibi';
-      else if (t.status === 'Go ahead') state = 'Go ahead from ' + esc(t.proceedBy) + ' · ' + esc(t.proceedAt);
-      else state = 'Completed ' + esc(t.completedAt);
-      return `<div class="task">
-        <div><span class="who">${esc(t.staff)}</span><span class="pill ${pill}">${esc(t.status)}</span></div>
-        <div class="text${t.text ? '' : ' pending'}">${t.text ? esc(t.text) : 'Text not written yet'}</div>
-        <div class="meta">${esc(t.createdAt)} · ${state}</div>
-        <div class="row">
-          ${t.hasVoice ? `<button class="btn alt sm" data-play="${esc(t.id)}">▶ Listen</button>` : ''}
-          ${t.status === 'Go ahead' ? `<button class="btn ok sm" data-done="${esc(t.id)}">Complete</button>` : ''}
-        </div></div>`;
-    }).join('');
-  }
-
-  $('mine').addEventListener('click', async ev => {
-    const b = ev.target.closest('button');
-    if (!b) return;
-    if (b.dataset.play) { playVoice(b.dataset.play, b); return; }
-    if (b.dataset.done) {
-      if (!confirm('Mark this task as completed? The voice note will be deleted; the text stays.')) return;
-      b.disabled = true; b.textContent = 'Saving…';
-      try {
-        await api('complete', { id: b.dataset.done, staff: $('who').value });
-        alertBox('Task completed ✓', 'good');
-      } catch (e) { alertBox(e.message); }
-      loadMine();
-    }
-  });
+  $('another').addEventListener('click', () => { $('sent').hidden = true; reset(); });
 })();
 </script>
 </body>

@@ -1,4 +1,4 @@
-// Shared by the task page and the dashboard.
+// Shared by the three task screens: Task creation, Admins' deck, Task board.
 // The pages only talk to the Store Dashboard Apps Script app; the Gemini key and PINs stay there.
 const API_URL = 'https://script.google.com/macros/s/AKfycbw-dmX6_CdA0Bp_7OzB5ZzE6_ZgH6HTCddw8zdmoxWt_-fnB5ODK6t2oxhm19mJWB82Lw/exec';
 
@@ -33,6 +33,7 @@ const session = {
   del(k) { try { sessionStorage.removeItem(k); } catch (e) {} }
 };
 const newToken = () => 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+const reducedMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function ago(hours) {
   if (hours == null) return '';
@@ -41,44 +42,72 @@ function ago(hours) {
   return Math.round(hours / 24) + ' days ago';
 }
 
-/** Plays a task's voice note (fetched only when ▶ is pressed). */
+/** A coloured circle with the person's first letter; the colour is fixed per name. */
+const AVATAR_COLOURS = ['#B5136B', '#0E8C86', '#C46A00', '#3B2A85', '#7B2D8E', '#D1452F', '#1F7A3A', '#9C1F4E'];
+function avatar(name, cls) {
+  const n = String(name || '?');
+  let h = 0; for (let i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0;
+  return `<span class="av ${cls || ''}" style="--av:${AVATAR_COLOURS[h % AVATAR_COLOURS.length]}" aria-hidden="true">${esc(n.charAt(0).toUpperCase())}</span>`;
+}
+
+/** Plays a task's voice note (fetched only when Listen is pressed). A second tap stops it. */
 const voiceCache = {};
 let playing = null, playingBtn = null;
 function resetPlay_() {
-  if (playingBtn) { playingBtn.textContent = '▶ Listen'; playingBtn.disabled = false; }
+  if (playingBtn) { playingBtn.classList.remove('on'); playingBtn.querySelector('span').textContent = 'Listen'; playingBtn.disabled = false; }
   playing = null; playingBtn = null;
 }
-async function playVoice(id, btn) {
-  if (playing) {                                   // a second tap stops it
+async function playVoice(id, btn, onError) {
+  if (playing) {
     const same = playingBtn === btn;
     const a = playing; resetPlay_(); a.pause();
     if (same) return;
   }
+  const label = btn.querySelector('span');
   try {
-    btn.disabled = true; btn.textContent = '…';
+    btn.disabled = true; label.textContent = 'Loading';
     if (!voiceCache[id]) {
       const v = await api('audio', { id });
       voiceCache[id] = 'data:' + v.mime + ';base64,' + v.audio;
     }
     const a = new Audio(voiceCache[id]);
     playing = a; playingBtn = btn;
-    btn.textContent = '■ Stop'; btn.disabled = false;
+    btn.classList.add('on'); label.textContent = 'Stop'; btn.disabled = false;
     a.onended = () => { if (playing === a) resetPlay_(); };
     await a.play();
   } catch (e) {
-    btn.textContent = '▶ Listen'; btn.disabled = false;
+    btn.disabled = false; label.textContent = 'Listen';
     if (playingBtn === btn) { playing = null; playingBtn = null; }
-    alertBox(e.message);
+    if (onError) onError(e.message);
   }
 }
 
-function alertBox(text, kind) {
-  const box = $('msg');
-  if (!box) return;
-  box.className = 'msg ' + (kind || 'err');
-  box.textContent = text;
-  box.hidden = !text;
-  if (text) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+/** A short burst of coloured paper from a point on screen (skipped when motion is reduced). */
+function confetti(x, y) {
+  if (reducedMotion()) return;
+  const c = document.createElement('canvas');
+  c.className = 'confetti';
+  const dpr = window.devicePixelRatio || 1;
+  c.width = innerWidth * dpr; c.height = innerHeight * dpr;
+  document.body.appendChild(c);
+  const g = c.getContext('2d'); g.scale(dpr, dpr);
+  const cols = ['#B5136B', '#F6A21E', '#0E8C86', '#3B2A85', '#FF6FA8'];
+  const bits = Array.from({ length: 90 }, () => ({
+    x, y, vx: (Math.random() - 0.5) * 11, vy: -Math.random() * 11 - 4,
+    w: 6 + Math.random() * 6, h: 3 + Math.random() * 4, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4,
+    c: cols[Math.floor(Math.random() * cols.length)]
+  }));
+  const t0 = performance.now();
+  (function frame(t) {
+    const k = (t - t0) / 1000;
+    g.clearRect(0, 0, innerWidth, innerHeight);
+    bits.forEach(b => {
+      b.vy += 0.38; b.x += b.vx; b.y += b.vy; b.r += b.vr;
+      g.save(); g.translate(b.x, b.y); g.rotate(b.r); g.globalAlpha = Math.max(0, 1 - k / 1.6);
+      g.fillStyle = b.c; g.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); g.restore();
+    });
+    if (k < 1.6) requestAnimationFrame(frame); else c.remove();
+  })(t0);
 }
 
 // ---------------------------------------------------------------------------

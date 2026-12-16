@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2A1B5C">
+<title>Admins' deck · Kishona's</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+  /* Phone-only layout: one column, max 480 px wide even on a computer. */
+  .app { max-width: 480px; min-height: 100dvh; margin: 0 auto; background: var(--rose); }
+  header { background: var(--ink); color: #fff; padding: calc(14px + env(safe-area-inset-top)) 20px 18px; position: sticky; top: 0; z-index: 10; }
+  header .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  header .brand { font-weight: 800; font-size: 14px; opacity: .75; }
+  header h1 { margin: 0; font-size: 26px; line-height: 1.1; font-weight: 800; }
+  header .out { background: rgba(255,255,255,.14); color: #fff; border: 0; border-radius: 12px; padding: 8px 12px; font-weight: 700; font-size: 14px; }
+
+  /* Sign-in */
+  .signin { padding: 24px 20px; display: grid; gap: 18px; }
+  .signin h2 { margin: 0; font-size: 24px; }
+  .people { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .person { border: 0; border-radius: 22px; background: var(--paper); padding: 18px 10px; display: grid; justify-items: center; gap: 10px;
+            font-weight: 800; font-size: 20px; box-shadow: 0 6px 18px rgba(42,27,92,.08); }
+  .person[aria-pressed="true"] { box-shadow: inset 0 0 0 3px var(--teal), 0 6px 18px rgba(42,27,92,.08); }
+  .pinbox { display: grid; gap: 14px; justify-items: center; }
+  .dots { display: flex; gap: 14px; min-height: 22px; }
+  .dots i { width: 18px; height: 18px; border-radius: 50%; background: var(--line); }
+  .dots i.on { background: var(--ink); }
+  .pad { display: grid; grid-template-columns: repeat(3, 76px); gap: 12px; }
+  .pad button { height: 64px; border: 0; border-radius: 18px; background: var(--paper); font-size: 26px; font-weight: 800; color: var(--ink); }
+  .pad button.fn { background: transparent; font-size: 16px; color: var(--soft); }
+  .pad button.ok { background: var(--teal); color: #fff; font-size: 17px; }
+  .toast { top: calc(12px + env(safe-area-inset-top)); bottom: auto; }
+  .err { color: var(--bad-ink); font-weight: 700; min-height: 24px; text-align: center; margin: 0; }
+
+  /* Deck */
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 14px 16px 6px; position: sticky; top: 76px; z-index: 5; background: var(--rose); }
+  .tabs button { border: 0; border-radius: 14px; padding: 10px 4px; background: var(--paper); font-weight: 800; font-size: 15px; color: var(--soft); line-height: 1.15; }
+  .tabs button b { display: block; font-size: 22px; }
+  .tabs button.on.wait { background: var(--marigold); color: #3B2600; }
+  .tabs button.on.go { background: var(--teal); color: #fff; }
+  .tabs button.on.done { background: var(--ink); color: #fff; }
+  .list { padding: 8px 16px 32px; display: grid; gap: 12px; }
+  .card { background: var(--paper); border-radius: 22px; padding: 14px 16px 16px; border-left: 8px solid var(--marigold); }
+  .card.go { border-left-color: var(--teal); }
+  .card.done { border-left-color: var(--ink); }
+  .card .top { display: flex; align-items: center; gap: 12px; }
+  .card .who { font-weight: 800; font-size: 20px; line-height: 1.1; }
+  .card .when { color: var(--soft); font-size: 14px; }
+  .card .late { color: var(--wait-ink); font-weight: 800; }
+  .card .text { font-size: 21px; font-weight: 600; line-height: 1.3; margin: 12px 0 14px; word-break: break-word; }
+  .card .text.pending { color: var(--soft); font-weight: 500; font-style: italic; font-size: 17px; }
+  .card .acts { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .card .acts .btn { flex: 1 1 150px; }
+  .card .more { margin-left: auto; border: 0; background: transparent; color: var(--soft); font-weight: 700; font-size: 15px; padding: 8px 4px; text-decoration: underline; }
+  .card .by { color: var(--soft); font-size: 15px; }
+  .empty { text-align: center; padding: 48px 20px; color: var(--soft); }
+  .empty b { display: block; color: var(--ink); font-size: 22px; margin-bottom: 4px; }
+  .stamp { text-align: center; color: var(--soft); font-size: 13px; padding-bottom: 24px; }
+
+  /* Remove sheet */
+  .scrim { position: fixed; inset: 0; background: rgba(42,27,92,.45); z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
+  .sheet { width: 100%; max-width: 480px; background: var(--paper); border-radius: 26px 26px 0 0; padding: 22px 20px calc(20px + env(safe-area-inset-bottom)); display: grid; gap: 14px; }
+  .sheet h3 { margin: 0; font-size: 22px; }
+  .sheet .quote { background: var(--rose); border-radius: 14px; padding: 10px 14px; font-weight: 600; }
+  .reasons { display: flex; gap: 10px; flex-wrap: wrap; }
+  .reasons button { border: 0; border-radius: 999px; padding: 10px 16px; background: var(--rose); font-weight: 700; }
+  .reasons button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="row">
+      <div>
+        <div class="brand">Kishona's · Admins' deck</div>
+        <h1 id="hello">Sign in</h1>
+      </div>
+      <button class="out" id="out" hidden>Sign out</button>
+    </div>
+  </header>
+
+  <!-- Sign-in -->
+  <section class="signin" id="signin">
+    <h2>Who are you?</h2>
+    <div class="people" id="people"><p class="sub">Loading…</p></div>
+    <div class="pinbox" id="pinbox" hidden>
+      <div class="dots" id="dots" aria-live="polite"></div>
+      <p class="err" id="pinErr"></p>
+      <div class="pad" id="pad">
+        <button>1</button><button>2</button><button>3</button>
+        <button>4</button><button>5</button><button>6</button>
+        <button>7</button><button>8</button><button>9</button>
+        <button class="fn" data-k="clear">Clear</button><button>0</button><button class="ok" data-k="ok">Sign in</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Deck -->
+  <section id="deck" hidden>
+    <nav class="tabs" id="tabs" aria-label="Task status"></nav>
+    <div class="list" id="list"></div>
+    <p class="stamp" id="stamp"></p>
+  </section>
+</div>
+
+<div class="scrim" id="scrim" hidden>
+  <div class="sheet" role="dialog" aria-labelledby="rmTitle">
+    <h3 id="rmTitle">Remove this task?</h3>
+    <div class="quote" id="rmQuote"></div>
+    <div class="reasons" id="reasons">
+      <button aria-pressed="true" data-r="Duplicate">Sent twice</button>
+      <button aria-pressed="false" data-r="Sent by mistake">Sent by mistake</button>
+    </div>
+    <p class="sub">It disappears from every screen. The row stays in the sheet, marked Removed.</p>
+    <button class="btn magenta wide" id="rmGo">Remove task</button>
+    <button class="btn ghost wide" id="rmNo">Keep it</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script src="common.js"></script>
+<script>
+(() => {
+  const st = { ap: null, pick: '', pin: '', tasks: [], tab: store.get('deckTab') || 'Waiting', busy: false, rm: null, refresh: 20 };
+  let loading = false, toastTimer = 0;
+  const TABS = [['Waiting', 'wait', 'Waiting'], ['Go ahead', 'go', 'Go ahead'], ['Completed', 'done', 'Done']];
+
+  function toast(text, kind) {
+    const t = $('toast'); t.textContent = text; t.className = 'toast ' + (kind || 'err'); t.hidden = !text;
+    clearTimeout(toastTimer); if (text) toastTimer = setTimeout(() => { t.hidden = true; }, 5000);
+  }
+
+  try { const s = JSON.parse(session.get('approver') || 'null'); if (s && s.name && s.pin) st.ap = s; } catch (e) {}
+
+  api('init').then(init => {
+    st.refresh = init.refreshSeconds || 20;
+    $('people').innerHTML = init.approvers.map(n =>
+      `<button class="person" data-name="${esc(n)}" aria-pressed="false">${avatar(n, 'lg')}${esc(n)}</button>`).join('');
+    setInterval(() => { if (st.ap && !document.hidden && !st.busy) load(); }, st.refresh * 1000);
+  }).catch(e => { $('people').innerHTML = ''; toast(e.message); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && st.ap) load(); });
+  view();
+
+  // ---- sign-in ----
+  $('people').addEventListener('click', e => {
+    const b = e.target.closest('.person'); if (!b) return;
+    st.pick = b.dataset.name; st.pin = '';
+    $('people').querySelectorAll('.person').forEach(p => p.setAttribute('aria-pressed', p === b));
+    $('pinbox').hidden = false; $('pinErr').textContent = ''; dots();
+  });
+  $('pad').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.k === 'clear') st.pin = '';
+    else if (b.dataset.k === 'ok') return signIn();
+    else if (st.pin.length < 8) st.pin += b.textContent;
+    dots();
+  });
+  function dots() {
+    $('dots').innerHTML = Array.from({ length: Math.max(4, st.pin.length) }, (_, i) => `<i class="${i < st.pin.length ? 'on' : ''}"></i>`).join('');
+  }
+  async function signIn() {
+    if (!st.pick || !st.pin) { $('pinErr').textContent = 'Type your PIN.'; return; }
+    $('pinErr').textContent = 'Checking…';
+    try {
+      await api('login', { approver: st.pick, pin: st.pin });
+      st.ap = { name: st.pick, pin: st.pin }; session.set('approver', JSON.stringify(st.ap));
+      st.pin = ''; $('pinErr').textContent = '';
+      view();
+    } catch (e) { st.pin = ''; dots(); $('pinErr').textContent = e.message; }
+  }
+  $('out').addEventListener('click', () => { st.ap = null; session.del('approver'); st.pick = ''; $('pinbox').hidden = true;
+    $('people').querySelectorAll('.person').forEach(p => p.setAttribute('aria-pressed', 'false')); view(); });
+
+  function view() {
+    $('signin').hidden = !!st.ap; $('deck').hidden = !st.ap; $('out').hidden = !st.ap;
+    $('hello').textContent = st.ap ? 'Hi ' + st.ap.name : 'Sign in';
+    if (st.ap) load();
+  }
+
+  // ---- deck ----
+  async function load() {
+    if (loading) return;
+    loading = true;
+    try {
+      const r = await api('list');
+      st.tasks = r.tasks; st.today = r.today;
+      $('stamp').textContent = 'Updated ' + r.at + '. Refreshes by itself.';
+      render();
+    } catch (e) { $('stamp').textContent = 'Could not refresh: ' + e.message; }
+    loading = false;
+  }
+
+  function render() {
+    const count = k => st.tasks.filter(t => t.status === k).length;
+    $('tabs').innerHTML = TABS.map(([k, cls, label]) =>
+      `<button data-tab="${esc(k)}" class="${cls}${st.tab === k ? ' on' : ''}" aria-pressed="${st.tab === k}"><b>${count(k)}</b>${label}</button>`).join('');
+    const list = st.tasks.filter(t => t.status === st.tab);
+    if (!list.length) {
+      const msg = { 'Waiting': ['All caught up', 'No task is waiting for Proceed.'],
+                    'Go ahead': ['Nothing in progress', 'Tasks you Proceed show here until staff complete them.'],
+                    'Completed': ['Nothing completed yet', 'Completed tasks from the last 7 days show here.'] }[st.tab];
+      $('list').innerHTML = `<div class="empty"><b>${msg[0]}</b>${msg[1]}</div>`;
+      return;
+    }
+    $('list').innerHTML = list.map(t => {
+      const cls = t.status === 'Go ahead' ? 'go' : t.status === 'Completed' ? 'done' : '';
+      const late = t.status === 'Waiting' && t.ageHours > 4;
+      const text = t.text ? esc(t.text) : (t.textStatus === 'Pending' ? 'Text not written yet. Listen to the voice note.' : 'No words were heard.');
+      let acts = '';
+      if (t.hasVoice) acts += `<button class="listen" data-play="${esc(t.id)}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span>Listen</span></button>`;
+      if (t.status === 'Waiting') acts += `<button class="btn" data-go="${esc(t.id)}">Proceed</button>`;
+      if (t.textStatus === 'Pending' && t.hasVoice) acts += `<button class="btn ghost sm" data-retext="${esc(t.id)}">Get text again</button>`;
+      if (t.status !== 'Completed') acts += `<button class="more" data-rm="${esc(t.id)}">Remove</button>`;
+      let by = '';
+      if (t.status === 'Go ahead') by = `<span class="by">Proceed by ${esc(t.proceedBy)}, ${esc(t.proceedAt)}</span>`;
+      if (t.status === 'Completed') by = `<span class="by">Completed ${esc(t.completedAt)}</span>`;
+      return `<article class="card ${cls}">
+        <div class="top">${avatar(t.staff)}<div><div class="who">${esc(t.staff)}</div>
+          <div class="when${late ? ' late' : ''}">${late ? 'Waiting ' + ago(t.ageHours).replace(' ago', '') : esc(t.createdTime) + ' · ' + ago(t.ageHours)}</div></div></div>
+        <div class="text${t.text ? '' : ' pending'}">${text}</div>
+        <div class="acts">${acts}${by}</div></article>`;
+    }).join('');
+  }
+
+  $('tabs').addEventListener('click', e => {
+    const b = e.target.closest('button[data-tab]'); if (!b) return;
+    st.tab = b.dataset.tab; store.set('deckTab', st.tab); render();
+  });
+
+  $('list').addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.play) { playVoice(b.dataset.play, b, m => toast(m)); return; }
+    if (b.dataset.rm) { openRemove(b.dataset.rm); return; }
+    const id = b.dataset.go || b.dataset.retext; if (!id) return;
+    st.busy = true; b.disabled = true; b.textContent = 'Saving…';
+    try {
+      if (b.dataset.go) {
+        const r = await api('proceed', { id, approver: st.ap.name, pin: st.ap.pin });
+        if (r.already) toast(r.message, 'good');
+        else { toast('Proceed ✓ ' + r.task.staff + ' can start now.', 'good'); const box = b.getBoundingClientRect(); confetti(box.left + box.width / 2, box.top); }
+      } else {
+        await api('retext', { id }); toast('Text written ✓', 'good');
+      }
+    } catch (err) {
+      toast(err.message);
+      if (/PIN/.test(err.message)) { st.ap = null; session.del('approver'); view(); }
+    }
+    st.busy = false; load();
+  });
+
+  // ---- remove (admins only) ----
+  function openRemove(id) {
+    const t = st.tasks.find(x => x.id === id); if (!t) return;
+    st.rm = { id, reason: 'Duplicate' };
+    $('rmQuote').textContent = t.staff + ': ' + (t.text || 'voice note');
+    $('reasons').querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', i === 0));
+    $('scrim').hidden = false;
+  }
+  $('reasons').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || !st.rm) return;
+    st.rm.reason = b.dataset.r;
+    $('reasons').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  });
+  $('rmNo').addEventListener('click', () => { $('scrim').hidden = true; st.rm = null; });
+  $('scrim').addEventListener('click', e => { if (e.target === $('scrim')) { $('scrim').hidden = true; st.rm = null; } });
+  $('rmGo').addEventListener('click', async () => {
+    if (!st.rm) return;
+    $('rmGo').disabled = true; $('rmGo').textContent = 'Removing…';
+    try {
+      await api('remove', { id: st.rm.id, approver: st.ap.name, pin: st.ap.pin, reason: st.rm.reason });
+      toast('Task removed.', 'good');
+    } catch (err) { toast(err.message); }
+    $('rmGo').disabled = false; $('rmGo').textContent = 'Remove task';
+    $('scrim').hidden = true; st.rm = null; load();
+  });
+})();
+</script>
+</body>
+</html>
