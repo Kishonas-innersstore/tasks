@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 <style>
   /* Phone-only layout: one column, max 480 px wide even on a computer. */
   .app { max-width: 480px; min-height: 100dvh; margin: 0 auto; background: var(--rose); }
@@ -69,6 +69,33 @@
   .reasons { display: flex; gap: 10px; flex-wrap: wrap; }
   .reasons button { border: 0; border-radius: 999px; padding: 10px 16px; background: var(--rose); font-weight: 700; }
   .reasons button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+
+  /* New task (admin gives a task to one staff member) */
+  .fab { position: fixed; right: max(16px, calc(50vw - 224px)); bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 15;
+         border: 0; border-radius: 999px; background: var(--magenta); color: #fff; font-weight: 800; font-size: 18px;
+         padding: 15px 22px 15px 18px; display: flex; align-items: center; gap: 8px; box-shadow: 0 10px 24px rgba(181,19,107,.35); }
+  .fab svg { width: 24px; height: 24px; }
+  .list { padding-bottom: 96px; }
+  .sheet.tall { max-height: 92dvh; overflow-y: auto; }
+  .sheet label.h { font-weight: 800; font-size: 17px; }
+  .staffs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .staffs button { border: 0; border-radius: 16px; background: var(--rose); padding: 10px 4px 8px; display: grid; justify-items: center; gap: 4px;
+                   font-weight: 700; font-size: 14px; color: var(--ink); line-height: 1.1; word-break: break-word; }
+  .staffs button .av { width: 36px; height: 36px; font-size: 17px; }
+  .staffs button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  .mode { display: grid; grid-template-columns: 1fr 1fr; background: var(--rose); border-radius: 14px; padding: 4px; }
+  .mode button { border: 0; border-radius: 11px; padding: 10px; background: transparent; font-weight: 800; font-size: 16px; color: var(--soft); }
+  .mode button[aria-pressed="true"] { background: var(--paper); color: var(--ink); box-shadow: 0 2px 6px rgba(42,27,92,.12); }
+  .speak { display: grid; justify-items: center; gap: 8px; padding: 6px 0; }
+  .nmic { --lvl: 0; width: 112px; height: 112px; border-radius: 50%; border: 0; background: var(--magenta); color: #fff; display: grid; place-items: center;
+          box-shadow: 0 0 0 calc(6px + var(--lvl) * 22px) rgba(246,162,30,.55); transition: box-shadow .08s; }
+  .nmic svg { width: 46px; height: 46px; }
+  .nmic.rec { background: var(--ink); }
+  .nmic:disabled { opacity: .45; }
+  .got { display: flex; align-items: center; gap: 10px; background: var(--go-bg); color: var(--go-ink); border-radius: 14px; padding: 10px 12px; font-weight: 700; width: 100%; }
+  .got .again { margin-left: auto; border: 0; background: transparent; color: var(--go-ink); font-weight: 800; text-decoration: underline; font-size: 15px; }
+  textarea.typed { width: 100%; min-height: 110px; border: 2px solid var(--line); border-radius: 16px; padding: 12px 14px; font: 600 19px/1.35 var(--font); color: var(--ink); resize: vertical; }
+  textarea.typed:focus { outline: none; border-color: var(--teal); }
 </style>
 </head>
 <body>
@@ -121,9 +148,33 @@
   </div>
 </div>
 
+<button class="fab" id="fab" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New task</button>
+
+<div class="scrim" id="nScrim" hidden>
+  <div class="sheet tall" role="dialog" aria-labelledby="nTitle">
+    <h3 id="nTitle">Give a task</h3>
+    <label class="h">Who should do it?</label>
+    <div class="staffs" id="staffs"></div>
+    <div class="mode" id="mode">
+      <button data-m="speak" aria-pressed="true">Speak</button>
+      <button data-m="type" aria-pressed="false">Type</button>
+    </div>
+    <div class="speak" id="speakBox">
+      <button class="nmic" id="nmic" aria-label="Start recording"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2z"/></svg></button>
+      <p class="sub" id="nSay">Tap the mic and say the task</p>
+      <div class="got" id="got" hidden><span id="gotLen">Voice note ready</span>
+        <button class="listen" id="gotPlay"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span>Listen</span></button>
+        <button class="again" id="gotAgain">Record again</button></div>
+    </div>
+    <textarea class="typed" id="typed" hidden maxlength="500" placeholder="Eg: Fairlands display la new Enamor set podunga"></textarea>
+    <button class="btn wide" id="nGo" disabled>Pick a staff member</button>
+    <button class="btn ghost wide" id="nNo">Cancel</button>
+  </div>
+</div>
+
 <div class="toast" id="toast" hidden role="status"></div>
 
-<script src="common.js?v=4"></script>
+<script src="common.js?v=5"></script>
 <script>
 (() => {
   const st = { ap: null, pick: '', pin: '', tasks: [], tab: store.get('deckTab') || 'Waiting', busy: false, rm: null, refresh: 20 };
@@ -138,7 +189,7 @@
   try { const s = JSON.parse(session.get('approver') || 'null'); if (s && s.name && s.pin) st.ap = s; } catch (e) {}
 
   api('init').then(init => {
-    st.refresh = init.refreshSeconds || 20;
+    st.refresh = init.refreshSeconds || 20; st.staff = init.staff || [];
     $('people').innerHTML = init.approvers.map(n =>
       `<button class="person" data-name="${esc(n)}" aria-pressed="false">${avatar(n, 'lg')}${esc(n)}</button>`).join('');
     setInterval(() => { if (st.ap && !document.hidden && !st.busy) load(); }, st.refresh * 1000);
@@ -177,7 +228,7 @@
     $('people').querySelectorAll('.person').forEach(p => p.setAttribute('aria-pressed', 'false')); view(); });
 
   function view() {
-    $('signin').hidden = !!st.ap; $('deck').hidden = !st.ap; $('out').hidden = !st.ap;
+    $('signin').hidden = !!st.ap; $('deck').hidden = !st.ap; $('out').hidden = !st.ap; $('fab').hidden = !st.ap;
     $('hello').textContent = st.ap ? 'Hi ' + st.ap.name : 'Admins\' deck';
     if (st.ap) load();
   }
@@ -202,7 +253,7 @@
     const list = st.tasks.filter(t => t.status === st.tab);
     if (!list.length) {
       const msg = { 'Waiting': ['All caught up', 'No task is waiting for Proceed.'],
-                    'Go ahead': ['Nothing in progress', 'Tasks you Proceed show here until staff complete them.'],
+                    'Go ahead': ['Nothing in progress', 'Tasks you Proceed or give show here until staff complete them.'],
                     'Completed': ['Nothing completed yet', 'Completed tasks from the last 7 days show here.'] }[st.tab];
       $('list').innerHTML = `<div class="empty"><b>${msg[0]}</b>${msg[1]}</div>`;
       return;
@@ -217,7 +268,7 @@
       if (t.textStatus === 'Pending' && t.hasVoice) acts += `<button class="btn ghost sm" data-retext="${esc(t.id)}">Get text again</button>`;
       if (t.status !== 'Completed') acts += `<button class="more" data-rm="${esc(t.id)}">Remove</button>`;
       return `<article class="card ${cls}">
-        <div class="top">${avatar(t.staff)}<div><div class="who">${esc(t.staff)}</div>
+        <div class="top">${avatar(t.staff)}<div><div class="who">${t.assignedBy ? 'For ' : ''}${esc(t.staff)}${fromTag(t)}</div>
           <div class="when${late ? ' late' : ''}">${late ? 'Waiting ' + ago(t.ageHours).replace(' ago', '') : ago(t.ageHours)}</div></div></div>
         <div class="text${t.text ? '' : ' pending'}">${text}</div>
         ${timeline(t)}
@@ -275,6 +326,113 @@
     } catch (err) { toast(err.message); }
     $('rmGo').disabled = false; $('rmGo').textContent = 'Remove task';
     $('scrim').hidden = true; st.rm = null; load();
+  });
+
+  // ---- new task: an admin gives a task to one staff member, by voice or typed ----
+  const nt = { who: '', mode: 'speak', rec: null, chunks: [], wav: null, seconds: 0, t0: 0, tick: 0, ctx: null, raf: 0, token: '', player: null, busy: false };
+  $('fab').addEventListener('click', () => {
+    Object.assign(nt, { who: '', wav: null, seconds: 0, token: newToken() });
+    $('staffs').innerHTML = (st.staff || []).map(n => `<button data-n="${esc(n)}" aria-pressed="false">${avatar(n)}${esc(n)}</button>`).join('');
+    $('typed').value = ''; setMode(store.get('newMode') || 'speak'); speakView(); nReady();
+    $('nScrim').hidden = false; st.busy = true;
+  });
+  function closeNew() {
+    if (nt.rec) { const r = nt.rec; nt.rec = null; r.onstop = null; try { r.stop(); r.stream.getTracks().forEach(t => t.stop()); } catch (e) {} }
+    clearInterval(nt.tick); stopLvl(); stopPlay();
+    $('nScrim').hidden = true; st.busy = false;
+  }
+  $('nNo').addEventListener('click', closeNew);
+  $('nScrim').addEventListener('click', e => { if (e.target === $('nScrim') && !nt.busy) closeNew(); });
+  $('staffs').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    nt.who = b.dataset.n;
+    $('staffs').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    nReady();
+  });
+  $('mode').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { setMode(b.dataset.m); store.set('newMode', nt.mode); } });
+  function setMode(m) {
+    nt.mode = m;
+    $('mode').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x.dataset.m === m));
+    $('speakBox').hidden = m !== 'speak'; $('typed').hidden = m !== 'type';
+    if (m === 'type') setTimeout(() => $('typed').focus(), 50);
+    nReady();
+  }
+  $('typed').addEventListener('input', nReady);
+  function nReady() {
+    const has = nt.mode === 'type' ? !!$('typed').value.trim() : !!nt.wav;
+    $('nGo').disabled = !nt.who || !has || !!nt.rec || nt.busy;
+    $('nGo').textContent = !nt.who ? 'Pick a staff member' : !has ? (nt.mode === 'type' ? 'Type the task' : 'Record the task') : 'Give to ' + nt.who;
+  }
+  function speakView() {
+    $('got').hidden = !nt.wav; $('nmic').hidden = !!nt.wav; $('nSay').hidden = !!nt.wav;
+    $('nSay').textContent = nt.rec ? 'Listening… tap to stop' : 'Tap the mic and say the task';
+  }
+
+  $('nmic').addEventListener('click', async () => {
+    if (nt.rec) { stopRec(); return; }
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch (e) { toast('The microphone is blocked. Allow it in the browser, or use Type.'); return; }
+    nt.chunks = []; nt.wav = null;
+    const rec = new MediaRecorder(stream); rec.stream = stream;
+    rec.ondataavailable = ev => { if (ev.data && ev.data.size) nt.chunks.push(ev.data); };
+    rec.onstop = () => finishRec(stream, rec);
+    nt.rec = rec; rec.start(); nt.t0 = Date.now();
+    $('nmic').classList.add('rec'); $('nmic').setAttribute('aria-label', 'Stop recording');
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext; nt.ctx = new Ctx();
+      const an = nt.ctx.createAnalyser(); an.fftSize = 512; nt.ctx.createMediaStreamSource(stream).connect(an);
+      const buf = new Uint8Array(an.fftSize);
+      const loop = () => { an.getByteTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; s += v * v; }
+        $('nmic').style.setProperty('--lvl', Math.min(1, Math.sqrt(s / buf.length) * 5).toFixed(3)); nt.raf = requestAnimationFrame(loop); };
+      loop();
+    } catch (e) {}
+    nt.tick = setInterval(() => {
+      const s = Math.floor((Date.now() - nt.t0) / 1000);
+      $('nSay').textContent = 'Listening… 0:' + String(s).padStart(2, '0') + ' · tap to stop';
+      if (s >= 60) stopRec();
+    }, 250);
+    speakView(); nReady();
+  });
+  function stopLvl() { cancelAnimationFrame(nt.raf); $('nmic').style.setProperty('--lvl', 0); if (nt.ctx) { try { nt.ctx.close(); } catch (e) {} nt.ctx = null; } }
+  function stopRec() {
+    clearInterval(nt.tick); stopLvl();
+    $('nmic').classList.remove('rec'); $('nmic').setAttribute('aria-label', 'Start recording');
+    const r = nt.rec; nt.rec = null; if (r && r.state !== 'inactive') r.stop();
+  }
+  async function finishRec(stream, rec) {
+    stream.getTracks().forEach(t => t.stop());
+    const raw = new Blob(nt.chunks, { type: rec.mimeType || 'audio/webm' });
+    try { const w = await blobToWav(raw); nt.wav = w.blob; nt.seconds = w.seconds; }
+    catch (e) { nt.wav = raw; nt.seconds = (Date.now() - nt.t0) / 1000; }
+    if (nt.seconds < 0.8) { nt.wav = null; toast('That was too short. Tap the mic and say the task.'); }
+    $('gotLen').textContent = 'Voice note 0:' + String(Math.round(nt.seconds)).padStart(2, '0');
+    speakView(); nReady();
+  }
+  function stopPlay() { if (nt.player) { nt.player.pause(); nt.player = null; } $('gotPlay').classList.remove('on'); $('gotPlay').querySelector('span').textContent = 'Listen'; }
+  $('gotPlay').addEventListener('click', () => {
+    if (nt.player) { stopPlay(); return; }
+    nt.player = new Audio(URL.createObjectURL(nt.wav)); nt.player.onended = stopPlay; nt.player.play();
+    $('gotPlay').classList.add('on'); $('gotPlay').querySelector('span').textContent = 'Stop';
+  });
+  $('gotAgain').addEventListener('click', () => { stopPlay(); nt.wav = null; nt.token = newToken(); speakView(); nReady(); });
+
+  $('nGo').addEventListener('click', async () => {
+    if ($('nGo').disabled) return;
+    nt.busy = true; nReady(); $('nGo').textContent = nt.mode === 'speak' ? 'Writing the text…' : 'Saving…';
+    try {
+      const body = { approver: st.ap.name, pin: st.ap.pin, staff: nt.who, token: nt.token };
+      if (nt.mode === 'type') body.text = $('typed').value.trim();
+      else { body.audio = await blobToBase64(nt.wav); body.mime = nt.wav.type || 'audio/wav'; body.seconds = Math.round(nt.seconds); }
+      const r = await api('assign', body);
+      nt.busy = false; closeNew();
+      toast('Task given to ' + r.task.staff + ' ✓ It is on the Task board now.', 'good');
+      confetti(innerWidth / 2, innerHeight * 0.3);
+      st.tab = 'Go ahead'; store.set('deckTab', st.tab); load();
+    } catch (err) {
+      nt.busy = false; nReady(); toast(err.message);
+      if (/PIN/.test(err.message)) { closeNew(); st.ap = null; session.del('approver'); view(); }
+    }
   });
 })();
 </script>

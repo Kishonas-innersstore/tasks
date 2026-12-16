@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 <style>
   /* Big screen in the shop: read from across the room, three columns, fills the screen. */
   html, body { height: 100%; }
@@ -103,7 +103,7 @@
 
 <div class="toast" id="toast" hidden role="status"></div>
 
-<script src="common.js?v=4"></script>
+<script src="common.js?v=5"></script>
 <script>
 (() => {
   const st = { tasks: [], today: '', ask: null, busy: false };
@@ -148,13 +148,13 @@
     const text = t.text ? esc(t.text) : '<span class="text pending">Voice note (text coming)</span>';
     if (kind === 'done') {
       return `<article class="card"><div class="top">${avatar(t.staff)}<div><div class="who">${esc(t.staff)}</div>
-        <div class="when"><span class="tickmark">✓</span> ${esc(t.completedTime)}</div></div></div>
+        <div class="when"><span class="tickmark">✓</span> ${esc(t.completedTime)}${fromTag(t)}</div></div></div>
         <div class="text">${text}</div>${timeline(t)}</article>`;
     }
     const late = kind === 'wait' && t.ageHours > 4;
     const when = late ? '<span class="late">Waiting ' + ago(t.ageHours).replace(' ago', '') + '</span>' : ago(t.ageHours);
     return `<article class="card"><div class="top">${avatar(t.staff)}<div><div class="who">${esc(t.staff)}</div>
-      <div class="when">${when}</div></div></div>
+      <div class="when">${when}${fromTag(t)}</div></div></div>
       <div class="text${t.text ? '' : ' pending'}">${t.text ? esc(t.text) : 'Voice note (text coming)'}</div>
       ${timeline(t)}
       ${kind === 'go' ? `<button class="btn complete" data-done="${esc(t.id)}">Complete</button>` : ''}</article>`;

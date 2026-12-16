@@ -62,6 +62,8 @@ button { cursor: pointer; }
 .tl li.on.rec::before { background: var(--magenta); box-shadow: none; }
 .tl li.on.ok::before { background: var(--teal); box-shadow: none; }
 .tl li.on.fin::before { background: var(--ink); box-shadow: none; }
+.from { display: inline-block; background: var(--magenta); color: #fff; border-radius: 999px; padding: 1px 10px;
+        font-size: .8em; font-weight: 800; vertical-align: middle; margin-left: 6px; }
 .tl .lbl { color: var(--soft); font-weight: 700; min-width: 5.6em; }
 .tl .val { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .tl .val.no { color: #B9A9C4; font-weight: 500; }

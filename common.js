@@ -49,11 +49,17 @@ const shortWhen = s => String(s || '').replace(/ \d{4},/, ',');
 function timeline(t) {
   const step = (cls, label, when, extra) => `<li class="${cls}${when ? ' on' : ''}"><span class="lbl">${label}</span>` +
     (when ? `<span class="val">${esc(shortWhen(when))}${extra ? ' · ' + esc(extra) : ''}</span>` : '<span class="val no">not yet</span>') + '</li>';
+  if (t.assignedBy) return '<ol class="tl">' +
+    step('rec', 'Given', t.createdAt, 'by ' + t.assignedBy) +
+    step('fin', 'Completed', t.completedAt) + '</ol>';
   return '<ol class="tl">' +
     step('rec', 'Recorded', t.createdAt) +
     step('ok', 'Approved', t.proceedAt, t.proceedBy ? 'by ' + t.proceedBy : '') +
     step('fin', 'Completed', t.completedAt) + '</ol>';
 }
+
+/** "From Shibi" pill for a task an admin gave to one staff member. */
+const fromTag = t => t.assignedBy ? `<span class="from">From ${esc(t.assignedBy)}</span>` : '';
 
 /** A coloured circle with the person's first letter; the colour is fixed per name. */
 const AVATAR_COLOURS = ['#B5136B', '#0E8C86', '#C46A00', '#3B2A85', '#7B2D8E', '#D1452F', '#1F7A3A', '#9C1F4E'];
