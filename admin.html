@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=4">
 <style>
   /* Phone-only layout: one column, max 480 px wide even on a computer. */
   .app { max-width: 480px; min-height: 100dvh; margin: 0 auto; background: var(--rose); }
@@ -123,7 +123,7 @@
 
 <div class="toast" id="toast" hidden role="status"></div>
 
-<script src="common.js"></script>
+<script src="common.js?v=4"></script>
 <script>
 (() => {
   const st = { ap: null, pick: '', pin: '', tasks: [], tab: store.get('deckTab') || 'Waiting', busy: false, rm: null, refresh: 20 };
