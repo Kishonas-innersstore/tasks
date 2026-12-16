@@ -42,6 +42,19 @@ function ago(hours) {
   return Math.round(hours / 24) + ' days ago';
 }
 
+/** "16 Dec 2026, 11:20 AM" → "16 Dec, 11:20 AM" */
+const shortWhen = s => String(s || '').replace(/ \d{4},/, ',');
+
+/** Recorded / Approved / Completed times for one task, shown on every task card. */
+function timeline(t) {
+  const step = (cls, label, when, extra) => `<li class="${cls}${when ? ' on' : ''}"><span class="lbl">${label}</span>` +
+    (when ? `<span class="val">${esc(shortWhen(when))}${extra ? ' · ' + esc(extra) : ''}</span>` : '<span class="val no">not yet</span>') + '</li>';
+  return '<ol class="tl">' +
+    step('rec', 'Recorded', t.createdAt) +
+    step('ok', 'Approved', t.proceedAt, t.proceedBy ? 'by ' + t.proceedBy : '') +
+    step('fin', 'Completed', t.completedAt) + '</ol>';
+}
+
 /** A coloured circle with the person's first letter; the colour is fixed per name. */
 const AVATAR_COLOURS = ['#B5136B', '#0E8C86', '#C46A00', '#3B2A85', '#7B2D8E', '#D1452F', '#1F7A3A', '#9C1F4E'];
 function avatar(name, cls) {

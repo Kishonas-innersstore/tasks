@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#2A1B5C">
-<title>Task board · Kishona's</title>
+<title>Task board · Kishona's Inners Store</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -16,7 +16,7 @@
   .board { height: 100vh; display: grid; grid-template-rows: auto 1fr; }
   header { background: var(--ink); color: #fff; padding: 1.1vh 2vw; display: flex; align-items: center; gap: 2vw; }
   header h1 { margin: 0; font-size: 2.1em; line-height: 1; font-weight: 800; }
-  header h1 small { display: block; font-size: .42em; font-weight: 700; opacity: .7; margin-top: 4px; }
+  header h1 small { display: block; font-size: .42em; font-weight: 700; opacity: .75; margin-top: 4px; }
   header .clock { margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; }
   header .clock b { display: block; font-size: 2.1em; line-height: 1; }
   header .clock span { opacity: .75; font-weight: 700; }
@@ -46,6 +46,8 @@
   .col.done .card .who { font-size: 1.1em; }
   .col.done .card .text { font-size: 1em; font-weight: 500; }
   .tickmark { color: var(--teal); font-weight: 800; }
+  .card .tl { font-size: .78em; padding: .5em .7em; background: var(--rose); border-radius: 12px; }
+  .col.done .card .tl { font-size: .72em; }
   .empty { color: var(--soft); text-align: center; padding: 2em 1em; font-weight: 600; }
 
   /* "Are you Uma?" */
@@ -67,7 +69,7 @@
 <body>
 <div class="board">
   <header>
-    <h1>Task board<small>Kishona's</small></h1>
+    <h1>Task board<small>Kishona's Inners Store</small></h1>
     <span class="stale" id="stale" hidden>Offline, showing the last update</span>
     <div class="clock"><b id="time">--:--</b><span id="date"></span></div>
   </header>
@@ -147,15 +149,14 @@
     if (kind === 'done') {
       return `<article class="card"><div class="top">${avatar(t.staff)}<div><div class="who">${esc(t.staff)}</div>
         <div class="when"><span class="tickmark">✓</span> ${esc(t.completedTime)}</div></div></div>
-        <div class="text">${text}</div></article>`;
+        <div class="text">${text}</div>${timeline(t)}</article>`;
     }
     const late = kind === 'wait' && t.ageHours > 4;
-    const when = kind === 'go'
-      ? 'Proceed by ' + esc(t.proceedBy) + (t.proceedAt ? ', ' + esc(t.proceedAt.split(', ').pop()) : '')
-      : (late ? '<span class="late">Waiting ' + ago(t.ageHours).replace(' ago', '') + '</span>' : esc(t.createdTime) + ' · ' + ago(t.ageHours));
+    const when = late ? '<span class="late">Waiting ' + ago(t.ageHours).replace(' ago', '') + '</span>' : ago(t.ageHours);
     return `<article class="card"><div class="top">${avatar(t.staff)}<div><div class="who">${esc(t.staff)}</div>
       <div class="when">${when}</div></div></div>
       <div class="text${t.text ? '' : ' pending'}">${t.text ? esc(t.text) : 'Voice note (text coming)'}</div>
+      ${timeline(t)}
       ${kind === 'go' ? `<button class="btn complete" data-done="${esc(t.id)}">Complete</button>` : ''}</article>`;
   }
 

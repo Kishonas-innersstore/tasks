@@ -1,4 +1,4 @@
-# Kishona's — Task tool
+# Kishona's Inners Store — Task tool
 
 Staff record a task by voice; Devi or Shibi press Proceed; staff press Complete on the shop's task board.
 
