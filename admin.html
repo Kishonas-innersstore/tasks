@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 <style>
   /* Phone-only layout: one column, max 480 px wide even on a computer. */
   .app { max-width: 480px; min-height: 100dvh; margin: 0 auto; background: var(--rose); }
@@ -96,6 +96,12 @@
   .got .again { margin-left: auto; border: 0; background: transparent; color: var(--go-ink); font-weight: 800; text-decoration: underline; font-size: 15px; }
   textarea.typed { width: 100%; min-height: 110px; border: 2px solid var(--line); border-radius: 16px; padding: 12px 14px; font: 600 19px/1.35 var(--font); color: var(--ink); resize: vertical; }
   textarea.typed:focus { outline: none; border-color: var(--teal); }
+  .tgbar { display: flex; align-items: center; gap: 10px; margin: 12px 16px 0; padding: 10px 12px; border-radius: 16px;
+           background: #E7F3FB; color: #0B4F7A; font-weight: 700; font-size: 15px; }
+  .tgbar .tgtxt { flex: 1; }
+  .tgbar .tgbtn { border: 0; border-radius: 12px; background: #229ED9; color: #fff; font-weight: 800; font-size: 15px; padding: 9px 14px; }
+  .tgbar.on { background: var(--go-bg); color: var(--go-ink); }
+  .tgbar.on .tgbtn { background: transparent; color: var(--go-ink); text-decoration: underline; padding: 4px; }
 </style>
 </head>
 <body>
@@ -128,6 +134,10 @@
 
   <!-- Deck -->
   <section id="deck" hidden>
+    <div class="tgbar" id="tgbar" hidden>
+      <span class="tgtxt" id="tgtxt">Get new tasks on your phone</span>
+      <button class="tgbtn" id="tgbtn">Connect Telegram</button>
+    </div>
     <nav class="tabs" id="tabs" aria-label="Task status"></nav>
     <div class="list" id="list"></div>
     <p class="stamp" id="stamp"></p>
@@ -174,7 +184,7 @@
 
 <div class="toast" id="toast" hidden role="status"></div>
 
-<script src="common.js?v=5"></script>
+<script src="common.js?v=6"></script>
 <script>
 (() => {
   const st = { ap: null, pick: '', pin: '', tasks: [], tab: store.get('deckTab') || 'Waiting', busy: false, rm: null, refresh: 20 };
@@ -218,8 +228,9 @@
     if (!st.pick || !st.pin) { $('pinErr').textContent = 'Type your PIN.'; return; }
     $('pinErr').textContent = 'Checking…';
     try {
-      await api('login', { approver: st.pick, pin: st.pin });
+      const r = await api('login', { approver: st.pick, pin: st.pin });
       st.ap = { name: st.pick, pin: st.pin }; session.set('approver', JSON.stringify(st.ap));
+      st.tg = r.telegram || null;
       st.pin = ''; $('pinErr').textContent = '';
       view();
     } catch (e) { st.pin = ''; dots(); $('pinErr').textContent = e.message; }
@@ -230,8 +241,34 @@
   function view() {
     $('signin').hidden = !!st.ap; $('deck').hidden = !st.ap; $('out').hidden = !st.ap; $('fab').hidden = !st.ap;
     $('hello').textContent = st.ap ? 'Hi ' + st.ap.name : 'Admins\' deck';
-    if (st.ap) load();
+    if (st.ap) { load(); tgView(); }
   }
+
+  // ---- Telegram: new tasks come to the approver's phone ----
+  async function tgView(fetch) {
+    if (!st.ap) { $('tgbar').hidden = true; return; }
+    if (!st.tg || fetch) { try { st.tg = await api('tgstatus', { approver: st.ap.name, pin: st.ap.pin }); } catch (e) { st.tg = null; } }
+    const t = st.tg;
+    $('tgbar').hidden = !t || !t.ready;
+    if (!t || !t.ready) return;
+    $('tgbar').classList.toggle('on', !!t.linked);
+    $('tgtxt').textContent = t.linked ? '🔔 Telegram is on: new tasks come to your phone' : 'Get new tasks on your phone';
+    $('tgbtn').textContent = t.linked ? 'Reconnect' : 'Connect Telegram';
+  }
+  $('tgbtn').addEventListener('click', async () => {
+    const b = $('tgbtn'); b.disabled = true;
+    try {
+      const r = await api('tglink', { approver: st.ap.name, pin: st.ap.pin });
+      if (!r.ready) { toast('Telegram is not set up yet.'); return; }
+      toast('In Telegram, tap Start. It takes up to a minute to connect.', 'good');
+      window.location.href = r.url;
+      let n = 0; const was = st.tg && st.tg.linked;
+      const iv = setInterval(async () => {
+        n++; await tgView(true);
+        if ((st.tg && st.tg.linked && !was) || n >= 24) { clearInterval(iv); if (st.tg && st.tg.linked && !was) toast('Telegram connected ✓', 'good'); }
+      }, 5000);
+    } catch (e) { toast(e.message); } finally { b.disabled = false; }
+  });
 
   // ---- deck ----
   async function load() {
