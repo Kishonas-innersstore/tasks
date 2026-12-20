@@ -100,6 +100,13 @@
            background: #E7F3FB; color: #0B4F7A; font-weight: 700; font-size: 15px; }
   .tgbar .tgtxt { flex: 1; }
   .tgbar .tgbtn { border: 0; border-radius: 12px; background: #229ED9; color: #fff; font-weight: 800; font-size: 15px; padding: 9px 14px; }
+  .tgbar { flex-wrap: wrap; }
+  .tgsteps { flex-basis: 100%; font-weight: 600; }
+  .tgsteps p { margin: 8px 0 4px; }
+  .tgcode { display: flex; gap: 8px; align-items: center; background: #fff; border-radius: 12px; padding: 8px 10px; }
+  .tgcode code { flex: 1; font-size: 15px; word-break: break-all; color: var(--ink); }
+  .tgcode button { border: 0; border-radius: 10px; background: var(--ink); color: #fff; font-weight: 800; padding: 8px 12px; font-size: 15px; }
+  .tgopen { display: block; text-align: center; background: #229ED9; color: #fff; border-radius: 12px; padding: 11px; font-weight: 800; text-decoration: none; }
   .tgbar.on { background: var(--go-bg); color: var(--go-ink); }
   .tgbar.on .tgbtn { background: transparent; color: var(--go-ink); text-decoration: underline; padding: 4px; }
 </style>
@@ -137,6 +144,13 @@
     <div class="tgbar" id="tgbar" hidden>
       <span class="tgtxt" id="tgtxt">Get new tasks on your phone</span>
       <button class="tgbtn" id="tgbtn">Connect Telegram</button>
+      <div class="tgsteps" id="tgsteps" hidden>
+        <p><b>1.</b> Copy this message:</p>
+        <div class="tgcode"><code id="tgmsg"></code><button id="tgcopy">Copy</button></div>
+        <p><b>2.</b> Open the store bot and send it (paste, then send):</p>
+        <a class="tgopen" id="tgopen" href="#" target="_blank" rel="noopener">Open @bot in Telegram</a>
+        <p class="sub">The bot replies "Connected" within a minute.</p>
+      </div>
     </div>
     <nav class="tabs" id="tabs" aria-label="Task status"></nav>
     <div class="list" id="list"></div>
@@ -255,17 +269,26 @@
     $('tgtxt').textContent = t.linked ? '🔔 Telegram is on: new tasks come to your phone' : 'Get new tasks on your phone';
     $('tgbtn').textContent = t.linked ? 'Reconnect' : 'Connect Telegram';
   }
+  $('tgcopy').addEventListener('click', async () => {
+    const txt = $('tgmsg').textContent;
+    try { await navigator.clipboard.writeText(txt); $('tgcopy').textContent = 'Copied ✓'; }
+    catch (e) { const r = document.createRange(); r.selectNodeContents($('tgmsg')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); $('tgcopy').textContent = 'Selected: copy it'; }
+  });
   $('tgbtn').addEventListener('click', async () => {
     const b = $('tgbtn'); b.disabled = true;
     try {
       const r = await api('tglink', { approver: st.ap.name, pin: st.ap.pin });
       if (!r.ready) { toast('Telegram is not set up yet.'); return; }
-      toast('In Telegram, tap Start. It takes up to a minute to connect.', 'good');
-      window.location.href = r.url;
+      const code = (r.url.split('start=')[1] || '');
+      const bot = (r.url.match(/t\.me\/([^?]+)/) || [])[1] || '';
+      $('tgmsg').textContent = '/start ' + code;
+      $('tgopen').href = 'https://t.me/' + bot;
+      $('tgopen').textContent = 'Open @' + bot + ' in Telegram';
+      $('tgsteps').hidden = false;
       let n = 0; const was = st.tg && st.tg.linked;
       const iv = setInterval(async () => {
         n++; await tgView(true);
-        if ((st.tg && st.tg.linked && !was) || n >= 24) { clearInterval(iv); if (st.tg && st.tg.linked && !was) toast('Telegram connected ✓', 'good'); }
+        if ((st.tg && st.tg.linked && !was) || n >= 72) { clearInterval(iv); if (st.tg && st.tg.linked && !was) { $('tgsteps').hidden = true; toast('Telegram connected ✓', 'good'); } }
       }, 5000);
     } catch (e) { toast(e.message); } finally { b.disabled = false; }
   });
