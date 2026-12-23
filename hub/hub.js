@@ -152,7 +152,7 @@ async function home(refresh) {
         const row = `<button class="job" data-go="#po-${esc(p.id)}"><span class="t">${esc(p.locations.join(' + '))} · ${esc(p.format)}</span>
           <span class="chip ${c}">${l}${p.poNo ? ' ' + esc(p.poNo) : ''}</span><span class="m">${n(p.lines)} lines · ${n(p.pcs)} pcs${p.editedBy ? ' · edited by ' + esc(p.editedBy) : ''}</span></button>`;
         return isPO && p.status === 'Draft'
-          ? `<div class="pick"><input type="checkbox" data-club="${esc(p.id)}" data-key="${esc(p.brand + '|' + p.format)}" aria-label="Club ${esc(p.locations.join(' + '))} ${esc(p.format)}">${row}</div>`
+          ? `<div class="pick"><input type="checkbox" data-club="${esc(p.id)}" data-key="${esc(p.brand)}" aria-label="Club ${esc(p.locations.join(' + '))} ${esc(p.format)}">${row}</div>`
           : row;
       }).join('')}</div>`;
   }).join('') || '<div class="empty">No purchase orders right now.</div>';
@@ -161,7 +161,7 @@ async function home(refresh) {
   if (view(`<h2 style="margin-top:4px">Morning reports <small>${esc(d.day.split('-').reverse().join('-'))}</small></h2>
     <div class="ups">${ups}</div>${runLine}
     <h2>Stock transfers</h2><div class="jobs">${trs}</div>
-    <h2>Purchase orders</h2>${isPO && d.pos.some(p => p.status === 'Draft') ? '<p class="sub">Tick drafts of the same brand and size to club them into one PO.</p>' : ''}${pos}
+    <h2>Purchase orders</h2>${isPO && d.pos.some(p => p.status === 'Draft') ? '<p class="sub">Tick drafts of the same brand to club them into one PO.</p>' : ''}${pos}
     <div class="bar" id="clubbar" hidden><div class="in"><span class="grow" id="clubmsg"></span>
       <button class="btn ghost sm" id="clubclear">Clear</button><button class="btn sm" id="club">Club into one PO</button></div></div>`, refresh) === false) return;
 
