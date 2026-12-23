@@ -64,7 +64,20 @@ function setHead(title, backTo) {
     route();
   };
 }
-const view = html => { $('view').innerHTML = html; window.scrollTo(0, 0); };
+let lastHtml = '';
+// refresh = true: an automatic refresh; it keeps the scroll position and redraws only if something changed.
+const view = (html, refresh) => {
+  if (refresh && html === lastHtml) return false;
+  lastHtml = html;
+  const y = window.scrollY;
+  $('view').innerHTML = html;
+  window.scrollTo(0, refresh ? y : 0);
+  return true;
+};
+function every(fn) {
+  clearInterval(refreshTimer);
+  refreshTimer = setInterval(fn, (INIT.refreshSeconds || 30) * 1000);
+}
 
 // ---------------------------------------------------------------------------
 // Routing
@@ -104,8 +117,8 @@ function pickName() {
 const PO_STATUS = { Draft: ['wait', 'Draft'], Sent: ['sent', 'With Shibi & Devi'], Open: ['open', 'Finalised'] };
 const TR_STATUS = { Open: ['wait', 'Waiting'], Taken: ['go', 'In progress'], Done: ['done', 'Done'] };
 
-async function home() {
-  setHead('Main Hub');
+async function home(refresh) {
+  if (!refresh) setHead('Main Hub');
   const d = await api('home');
   const allIn = d.uploads.every(u => u.done);
   const ups = d.uploads.map(u => `
@@ -144,12 +157,13 @@ async function home() {
       }).join('')}</div>`;
   }).join('') || '<div class="empty">No purchase orders right now.</div>';
 
-  view(`<h2 style="margin-top:4px">Morning reports <small>${esc(d.day.split('-').reverse().join('-'))}</small></h2>
+  if (refresh && document.activeElement && document.activeElement.closest && document.activeElement.closest('#view')) return;
+  if (view(`<h2 style="margin-top:4px">Morning reports <small>${esc(d.day.split('-').reverse().join('-'))}</small></h2>
     <div class="ups">${ups}</div>${runLine}
     <h2>Stock transfers</h2><div class="jobs">${trs}</div>
     <h2>Purchase orders</h2>${isPO && d.pos.some(p => p.status === 'Draft') ? '<p class="sub">Tick drafts of the same brand and size to club them into one PO.</p>' : ''}${pos}
     <div class="bar" id="clubbar" hidden><div class="in"><span class="grow" id="clubmsg"></span>
-      <button class="btn ghost sm" id="clubclear">Clear</button><button class="btn sm" id="club">Club into one PO</button></div></div>`);
+      <button class="btn ghost sm" id="clubclear">Clear</button><button class="btn sm" id="club">Club into one PO</button></div></div>`, refresh) === false) return;
 
   $('view').querySelectorAll('[data-go]').forEach(b => b.onclick = () => location.hash = b.dataset.go);
   $('view').querySelectorAll('input[type=file][data-loc]').forEach(inp => inp.onchange = () => uploadStock(inp));
@@ -171,8 +185,7 @@ async function home() {
     toast('Clubbed into one PO'); location.hash = '#po-' + r.po.id;
   }).catch(fail);
 
-  refreshTimer = setInterval(() => { if (!document.hidden && !document.querySelector('input:checked') && location.hash.replace('#home', '') === '') home().catch(() => {}); },
-    (INIT.refreshSeconds || 30) * 1000);
+  every(() => { if (!document.hidden && !document.querySelector('#view input:checked') && (location.hash || '#home') === '#home') home(true).catch(() => {}); });
 }
 
 async function makeJobs() {
@@ -425,8 +438,8 @@ async function reviewRoute(rest) {
   return id ? reviewPo(id) : reviewList();
 }
 
-async function reviewList() {
-  setHead('PO review');
+async function reviewList(refresh) {
+  if (!refresh) setHead('PO review');
   const d = await api('review', admin());
   const sent = d.pos.filter(p => p.status === 'Sent'), drafts = d.pos.filter(p => p.status === 'Draft'), done = d.pos.filter(p => p.status === 'Open');
   const rows = list => list.length ? `<div class="jobs">${list.map(p => {
@@ -434,12 +447,12 @@ async function reviewList() {
     return `<button class="job" data-go="#review-${esc(p.id)}"><span class="t">${esc(p.brand)} · ${esc(p.locations.join(' + '))}</span>
       <span class="chip ${c}">${l}${p.poNo ? ' ' + esc(p.poNo) : ''}</span><span class="m">${esc(p.format)} · ${n(p.lines)} lines · ${n(p.pcs)} pcs${p.sentBy ? ' · sent by ' + esc(p.sentBy) + ', ' + esc(p.sentAt) : ''}</span></button>`;
   }).join('')}</div>` : '<div class="empty">None.</div>';
-  view(`<h2 style="margin-top:4px">To check <small>${sent.length}</small></h2>${rows(sent)}
+  if (view(`<h2 style="margin-top:4px">To check <small>${sent.length}</small></h2>${rows(sent)}
     <h2>Finalised today <small>${done.length}</small></h2>${rows(done)}
     <h2>Drafts being prepared <small>${drafts.length}</small></h2>${rows(drafts)}
-    <p class="sub" style="margin-top:24px"><a href="#smu">Load an SMU workbook</a></p>`);
+    <p class="sub" style="margin-top:24px"><a href="#smu">Load an SMU workbook</a></p>`, refresh) === false) return;
   $('view').querySelectorAll('[data-go]').forEach(b => b.onclick = () => location.hash = b.dataset.go);
-  refreshTimer = setInterval(() => { if (!document.hidden && location.hash === '#review') reviewList().catch(() => {}); }, (INIT.refreshSeconds || 30) * 1000);
+  every(() => { if (!document.hidden && location.hash === '#review') reviewList(true).catch(() => {}); });
 }
 
 async function reviewPo(id) {
